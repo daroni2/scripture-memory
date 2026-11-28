@@ -39,6 +39,7 @@ img { max-width: 100%; }
   --bad: #a93a2b;
   --bad-soft: #f7e0dc;
   --mark: #f3dc8f;
+  --mark-fg: #182226;   /* text on highlighted words */
   --knob: #ffffff;
   --on-mark: #ffffff;   /* text on the green/red tester buttons */
   --font-display: "Alegreya", Georgia, "Times New Roman", serif;
@@ -48,14 +49,14 @@ img { max-width: 100%; }
   :root:not([data-theme="light"]) {
     --bg: #11181b; --surface: #192327; --fg: #e5eef0; --muted: #93a6ac; --line: #2b3a40;
     --accent: #66b6c1; --accent-fg: #0c1416; --accent-soft: #1e383d;
-    --good: #66c48d; --bad: #f0907f; --bad-soft: #3b201b; --mark: #5a4a14; --knob: #0c1416; --on-mark: #0c1416;
+    --good: #66c48d; --bad: #f0907f; --bad-soft: #3b201b; --mark: #e8cf6e; --mark-fg: #11181b; --knob: #0c1416; --on-mark: #0c1416;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #11181b; --surface: #192327; --fg: #e5eef0; --muted: #93a6ac; --line: #2b3a40;
   --accent: #66b6c1; --accent-fg: #0c1416; --accent-soft: #1e383d;
-  --good: #66c48d; --bad: #f0907f; --bad-soft: #3b201b; --mark: #5a4a14; --knob: #0c1416; --on-mark: #0c1416;
+  --good: #66c48d; --bad: #f0907f; --bad-soft: #3b201b; --mark: #e8cf6e; --mark-fg: #11181b; --knob: #0c1416; --on-mark: #0c1416;
   color-scheme: dark;
 }
 
@@ -163,6 +164,9 @@ input[type="number"]:disabled { opacity: 0.5; }
 .ref { font-family: var(--font-display); font-size: 2rem; font-weight: 700; line-height: 1.1; }
 .hintline { font-family: var(--font-display); font-style: italic; font-size: 1.15rem; color: var(--muted); }
 .hintline:empty { display: none; }
+/* Context hint: key words on their own line, separate from the answer box */
+.ctxline { font-family: var(--font-display); font-style: italic; font-size: 1.15rem; color: var(--accent); }
+.ctxline:empty { display: none; }
 textarea#answer {
   width: 100%; min-height: 8.5rem; resize: vertical; padding: 12px 14px; border-radius: 8px;
   border: 1.5px solid var(--line); background: var(--bg); font-family: var(--font-display); font-size: 1.25rem; line-height: 1.5;
@@ -176,7 +180,7 @@ textarea#answer[readonly] { opacity: 0.8; }
 #msg.good { color: var(--good); }
 #msg.bad { color: var(--bad); }
 .diff { font-family: var(--font-display); font-size: 1.2rem; line-height: 1.7; padding: 12px 14px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); overflow-wrap: anywhere; }
-.diff .miss { background: var(--mark); border-radius: 3px; padding: 0 3px; }
+.diff .miss { background: var(--mark); color: var(--mark-fg); border-radius: 3px; padding: 0 3px; }
 .diff .extra { color: var(--bad); text-decoration: line-through; background: var(--bad-soft); border-radius: 3px; padding: 0 3px; }
 #diffWrap { display: flex; flex-direction: column; gap: 6px; }
 
@@ -195,14 +199,66 @@ textarea#answer[readonly] { opacity: 0.8; }
   .btns > button:not(.pause) { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) { .fill, .switch .knob { transition: none; } }
+
+/* settings page: side menu on the left (a row across the top on phones), chosen page on the right */
+.toprow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.settings { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 28px; align-items: start; }
+.side { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.side-title { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; }
+.nav-btn { text-align: left; }
+.nav-btn[aria-current="page"], .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 700; }
+.pane { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.2rem, 1fr)); gap: 12px; }
+.swatch { display: flex; flex-direction: column; padding: 0; min-height: 0; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); text-align: left; }
+.swatch[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.swatch .pv { height: 62px; padding: 9px 10px; display: flex; }
+.swatch .pv-card { flex: 1; border-radius: 6px; border: 1px solid; padding: 7px 8px; display: flex; flex-direction: column; gap: 5px; }
+.swatch .pv-line { height: 4px; border-radius: 2px; }
+.swatch .pv-row { display: flex; gap: 5px; margin-top: auto; }
+.swatch .pv-btn { width: 26px; height: 8px; border-radius: 3px; }
+.swatch .pv-mark { width: 9px; height: 8px; border-radius: 2px; }
+.swatch .nm { padding: 6px 9px 8px; font-size: 0.9rem; font-weight: 500; }
+.swatch[aria-pressed="true"] .nm { font-weight: 700; color: var(--accent); }
+@media (max-width: 640px) {
+  .settings { grid-template-columns: 1fr; gap: 18px; }
+  .side { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .side-title { width: 100%; }
+}
 </style>
+<script>
+// Colour themes (Settings -> Theme). Applied as early as possible so the page opens in your theme.
+// style: "normal", "contrast" (high contrast) or "colourful" (pastels). "auto" follows the device.
+const THEMES = {"light":{"style":"normal","name":"Light","dark":false,"bg":"#f3f6f7","surface":"#ffffff","fg":"#182226","muted":"#55676d","line":"#d3dcdf","accent":"#1b6872","accent_fg":"#ffffff","accent_soft":"#dcebee","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#f3dc8f","mark_fg":"#182226","knob":"#ffffff","on_mark":"#ffffff"},"dark":{"style":"normal","name":"Dark","dark":true,"bg":"#11181b","surface":"#192327","fg":"#e5eef0","muted":"#93a6ac","line":"#2b3a40","accent":"#66b6c1","accent_fg":"#0c1416","accent_soft":"#1e383d","good":"#66c48d","bad":"#f0907f","bad_soft":"#3b201b","mark":"#e8cf6e","mark_fg":"#11181b","knob":"#0c1416","on_mark":"#0c1416"},"cool":{"style":"normal","name":"Cool","dark":false,"bg":"#eaf0f7","surface":"#f7fafd","fg":"#152233","muted":"#4c5d73","line":"#c8d4e3","accent":"#2a5b8c","accent_fg":"#ffffff","accent_soft":"#d9e5f2","good":"#24705a","bad":"#a63a3a","bad_soft":"#f3dfe3","mark":"#bfe0f5","mark_fg":"#152233","knob":"#ffffff","on_mark":"#ffffff"},"warm":{"style":"normal","name":"Warm (paper)","dark":false,"bg":"#f3ecdc","surface":"#fbf7ee","fg":"#2b2318","muted":"#6a5b45","line":"#ddd0b6","accent":"#86562a","accent_fg":"#ffffff","accent_soft":"#efe2c9","good":"#4a7533","bad":"#a13f2b","bad_soft":"#f2ddd0","mark":"#f1d580","mark_fg":"#2b2318","knob":"#ffffff","on_mark":"#ffffff"},"hc-dark":{"style":"contrast","name":"White on black","dark":true,"bg":"#000000","surface":"#000000","fg":"#ffffff","muted":"#e6e6e6","line":"#ffffff","accent":"#00e5ff","accent_fg":"#000000","accent_soft":"#003a40","good":"#3dff7a","bad":"#ff7070","bad_soft":"#3d0000","mark":"#ffff00","mark_fg":"#000000","knob":"#000000","on_mark":"#000000"},"hc-light":{"style":"contrast","name":"Black on white","dark":false,"bg":"#ffffff","surface":"#ffffff","fg":"#000000","muted":"#1f1f1f","line":"#000000","accent":"#0000c8","accent_fg":"#ffffff","accent_soft":"#e4e4ff","good":"#006400","bad":"#b00000","bad_soft":"#ffe0e0","mark":"#ffff00","mark_fg":"#000000","knob":"#ffffff","on_mark":"#ffffff"},"hc-yellow":{"style":"contrast","name":"Yellow on black","dark":true,"bg":"#000000","surface":"#000000","fg":"#ffff00","muted":"#f2f27a","line":"#ffff00","accent":"#ffff00","accent_fg":"#000000","accent_soft":"#333300","good":"#00ff80","bad":"#ff8a8a","bad_soft":"#400000","mark":"#00ffff","mark_fg":"#000000","knob":"#000000","on_mark":"#000000"},"c-strawberry":{"style":"colourful","name":"Strawberry","dark":false,"bg":"#f6d8d8","surface":"#fdf1f1","fg":"#2e1919","muted":"#684545","line":"#dbbdbd","accent":"#752929","accent_fg":"#ffffff","accent_soft":"#edc9c9","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#a8f0f0","mark_fg":"#2e1919","knob":"#ffffff","on_mark":"#ffffff"},"c-coral":{"style":"colourful","name":"Coral","dark":false,"bg":"#f6e2d8","surface":"#fdf5f1","fg":"#2e2019","muted":"#685145","line":"#dbc7bd","accent":"#754229","accent_fg":"#ffffff","accent_soft":"#edd5c9","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#a8d8f0","mark_fg":"#2e2019","knob":"#ffffff","on_mark":"#ffffff"},"c-apricot":{"style":"colourful","name":"Apricot","dark":false,"bg":"#f6ecd8","surface":"#fdf9f1","fg":"#2e2719","muted":"#685c45","line":"#dbd1bd","accent":"#755c29","accent_fg":"#ffffff","accent_soft":"#ede1c9","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#a8c0f0","mark_fg":"#2e2719","knob":"#ffffff","on_mark":"#ffffff"},"c-lemon":{"style":"colourful","name":"Lemon","dark":false,"bg":"#f6f6d8","surface":"#fdfdf1","fg":"#2e2e19","muted":"#686845","line":"#dbdbbd","accent":"#757529","accent_fg":"#ffffff","accent_soft":"#ededc9","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#a8a8f0","mark_fg":"#2e2e19","knob":"#ffffff","on_mark":"#ffffff"},"c-lime":{"style":"colourful","name":"Lime","dark":false,"bg":"#ecf6d8","surface":"#f9fdf1","fg":"#272e19","muted":"#5c6845","line":"#d1dbbd","accent":"#5c7529","accent_fg":"#ffffff","accent_soft":"#e1edc9","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#c0a8f0","mark_fg":"#272e19","knob":"#ffffff","on_mark":"#ffffff"},"c-pistachio":{"style":"colourful","name":"Pistachio","dark":false,"bg":"#e2f6d8","surface":"#f5fdf1","fg":"#202e19","muted":"#516845","line":"#c7dbbd","accent":"#427529","accent_fg":"#ffffff","accent_soft":"#d5edc9","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#d8a8f0","mark_fg":"#202e19","knob":"#ffffff","on_mark":"#ffffff"},"c-mint":{"style":"colourful","name":"Mint","dark":false,"bg":"#d8f6d8","surface":"#f1fdf1","fg":"#192e19","muted":"#456845","line":"#bddbbd","accent":"#297529","accent_fg":"#ffffff","accent_soft":"#c9edc9","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#f0a8f0","mark_fg":"#192e19","knob":"#ffffff","on_mark":"#ffffff"},"c-jade":{"style":"colourful","name":"Jade","dark":false,"bg":"#d8f6e2","surface":"#f1fdf5","fg":"#192e20","muted":"#456851","line":"#bddbc7","accent":"#297542","accent_fg":"#ffffff","accent_soft":"#c9edd5","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#f0a8d8","mark_fg":"#192e20","knob":"#ffffff","on_mark":"#ffffff"},"c-seafoam":{"style":"colourful","name":"Seafoam","dark":false,"bg":"#d8f6ec","surface":"#f1fdf9","fg":"#192e27","muted":"#45685c","line":"#bddbd1","accent":"#29755c","accent_fg":"#ffffff","accent_soft":"#c9ede1","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#f0a8c0","mark_fg":"#192e27","knob":"#ffffff","on_mark":"#ffffff"},"c-aqua":{"style":"colourful","name":"Aqua","dark":false,"bg":"#d8f6f6","surface":"#f1fdfd","fg":"#192e2e","muted":"#456868","line":"#bddbdb","accent":"#297575","accent_fg":"#ffffff","accent_soft":"#c9eded","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#f0a8a8","mark_fg":"#192e2e","knob":"#ffffff","on_mark":"#ffffff"},"c-sky":{"style":"colourful","name":"Sky","dark":false,"bg":"#d8ecf6","surface":"#f1f9fd","fg":"#19272e","muted":"#455c68","line":"#bdd1db","accent":"#295c75","accent_fg":"#ffffff","accent_soft":"#c9e1ed","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#f0c0a8","mark_fg":"#19272e","knob":"#ffffff","on_mark":"#ffffff"},"c-cornflower":{"style":"colourful","name":"Cornflower","dark":false,"bg":"#d8e2f6","surface":"#f1f5fd","fg":"#19202e","muted":"#455168","line":"#bdc7db","accent":"#294275","accent_fg":"#ffffff","accent_soft":"#c9d5ed","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#f0d8a8","mark_fg":"#19202e","knob":"#ffffff","on_mark":"#ffffff"},"c-periwinkle":{"style":"colourful","name":"Periwinkle","dark":false,"bg":"#d8d8f6","surface":"#f1f1fd","fg":"#19192e","muted":"#454568","line":"#bdbddb","accent":"#292975","accent_fg":"#ffffff","accent_soft":"#c9c9ed","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#f0f0a8","mark_fg":"#19192e","knob":"#ffffff","on_mark":"#ffffff"},"c-lavender":{"style":"colourful","name":"Lavender","dark":false,"bg":"#e2d8f6","surface":"#f5f1fd","fg":"#20192e","muted":"#514568","line":"#c7bddb","accent":"#422975","accent_fg":"#ffffff","accent_soft":"#d5c9ed","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#d8f0a8","mark_fg":"#20192e","knob":"#ffffff","on_mark":"#ffffff"},"c-lilac":{"style":"colourful","name":"Lilac","dark":false,"bg":"#ecd8f6","surface":"#f9f1fd","fg":"#27192e","muted":"#5c4568","line":"#d1bddb","accent":"#5c2975","accent_fg":"#ffffff","accent_soft":"#e1c9ed","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#c0f0a8","mark_fg":"#27192e","knob":"#ffffff","on_mark":"#ffffff"},"c-orchid":{"style":"colourful","name":"Orchid","dark":false,"bg":"#f6d8f6","surface":"#fdf1fd","fg":"#2e192e","muted":"#684568","line":"#dbbddb","accent":"#752975","accent_fg":"#ffffff","accent_soft":"#edc9ed","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#a8f0a8","mark_fg":"#2e192e","knob":"#ffffff","on_mark":"#ffffff"},"c-peony":{"style":"colourful","name":"Peony","dark":false,"bg":"#f6d8ec","surface":"#fdf1f9","fg":"#2e1927","muted":"#68455c","line":"#dbbdd1","accent":"#75295c","accent_fg":"#ffffff","accent_soft":"#edc9e1","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#a8f0c0","mark_fg":"#2e1927","knob":"#ffffff","on_mark":"#ffffff"},"c-rose":{"style":"colourful","name":"Rose","dark":false,"bg":"#f6d8e2","surface":"#fdf1f5","fg":"#2e1920","muted":"#684551","line":"#dbbdc7","accent":"#752942","accent_fg":"#ffffff","accent_soft":"#edc9d5","good":"#2a7449","bad":"#a93a2b","bad_soft":"#f7e0dc","mark":"#a8f0d8","mark_fg":"#2e1920","knob":"#ffffff","on_mark":"#ffffff"}};
+const THEME_KEY = "scripture-memory-theme-v1";
+const THEME_VARS = { bg: "--bg", surface: "--surface", fg: "--fg", muted: "--muted", line: "--line",
+  accent: "--accent", accent_fg: "--accent-fg", accent_soft: "--accent-soft", good: "--good", bad: "--bad",
+  bad_soft: "--bad-soft", mark: "--mark", mark_fg: "--mark-fg", knob: "--knob", on_mark: "--on-mark" };
+function applyTheme(key) {
+  const root = document.documentElement, t = THEMES[key];
+  Object.keys(THEME_VARS).forEach(function (k) {
+    if (t) root.style.setProperty(THEME_VARS[k], t[k]); else root.style.removeProperty(THEME_VARS[k]);
+  });
+  root.style.colorScheme = t ? (t.dark ? "dark" : "light") : "";
+  const meta = document.querySelector('meta[name="theme-color"]:not([media])');
+  if (meta && t) meta.setAttribute("content", t.bg);
+}
+(function () {
+  let key = "auto";
+  try { key = localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { /* no storage: automatic */ }
+  applyTheme(THEMES[key] ? key : "auto");
+})();
+</script>
 </head>
 <body>
 <main class="wrap">
   <!-- ======================= SETUP SCREEN ======================= -->
   <section id="setup" class="stack">
     <header class="intro">
-      <p class="eyebrow">ESV &middot; Romans</p>
+      <div class="toprow">
+        <p class="eyebrow">ESV &middot; Romans</p>
+        <button type="button" id="openSettings">Settings</button>
+      </div>
       <h1>Scripture Memory</h1>
       <p class="lede">Pick any stretch of the passage, then type or speak each verse from memory. Every verse is tested once, and mistakes are collected for the end.</p>
     </header>
@@ -274,6 +330,29 @@ textarea#answer[readonly] { opacity: 0.8; }
     <p class="note">Start with a tester: the verse is shown on screen for someone to follow while you say it aloud. They press Correct or Incorrect, and incorrect verses go on the retry list. Random order, timers and Pause still apply; the marking options don't.</p>
   </section>
 
+  <!-- ======================= SETTINGS ======================= -->
+  <section id="settings" hidden>
+    <div class="settings">
+      <nav class="side" aria-label="Settings">
+        <p class="side-title">Settings</p>
+        <button type="button" class="menu-btn" id="setMenu">&larr; Main menu</button>
+        <button type="button" class="nav-btn" id="navTheme" aria-current="page">Theme</button>
+        <!-- more settings pages: add a button here and a pane below -->
+      </nav>
+      <div class="pane" id="themePane">
+        <h1>Theme</h1>
+        <p class="lede">Pick a style, then a theme. It applies straight away and is remembered on this device.</p>
+        <div class="seg" id="styleTabs">
+          <button type="button" data-style="normal">Normal</button>
+          <button type="button" data-style="contrast">High contrast</button>
+          <button type="button" data-style="colourful">Colourful</button>
+        </div>
+        <p class="note" id="styleNote"></p>
+        <div class="swatches" id="swatches"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- ======================= RUN SCREEN ======================= -->
   <section id="session" class="stack" hidden>
     <div class="bar">
@@ -292,6 +371,7 @@ textarea#answer[readonly] { opacity: 0.8; }
     <div class="card" id="card">
       <div id="ref" class="ref"></div>
       <div id="hintLine" class="hintline" aria-live="polite"></div>
+      <div id="ctxLine" class="ctxline" aria-live="polite"></div>
       <!-- tester mode shows the verse itself in place of the answer box -->
       <div id="testerBox" class="testerbox" hidden>
         <p class="note">The verse, for the tester to follow:</p>
@@ -302,7 +382,8 @@ textarea#answer[readonly] { opacity: 0.8; }
         aria-label="Type the verse from memory" placeholder="Type or speak the verse. Return checks it."></textarea>
       <div class="btns">
         <button class="primary" id="check" type="button">Check</button>
-        <button id="hint" type="button">Hint</button>
+        <button id="hint" type="button">Hint</button>              <!-- next word in order -->
+        <button id="ctxHint" type="button">Context hint</button>   <!-- next key word -->
         <button id="show" type="button">Show verse</button>
         <button class="primary" id="next" type="button" hidden>Next verse</button>
         <button class="good" id="correct" type="button" hidden>Correct</button>
@@ -452,6 +533,33 @@ function diffOps(exp, got, key) {
 }
 
 // seconds -> "m:ss", rounding up so 0:00 only shows when time is really out
+// Words skipped by the Context hint because they don't carry the meaning of a verse.
+// Edit freely: add or remove words (lower case, no punctuation).
+const FILLER_WORDS = new Set((
+  "a an the and or but nor for so yet because therefore then thus also even now as if that this these those " +
+  "which who whom whose what when where while though although since unless until than " +
+  "to of in on at by with from into onto upon out up down over under through about against among " +
+  "before after without within not no all any some such very just more most much each both " +
+  "i me my mine we us our ours you your yours he him his she her hers it its they them their theirs " +
+  "myself ourselves yourself yourselves himself herself itself themselves " +
+  "is am are was were be been being has have had do does did will would shall should can could may might must " +
+  "let there here how why whether indeed truly only").split(" "));
+
+// lower case, letters and digits only: "God's" -> "gods", "Therefore," -> "therefore"
+function wordKey(w) { return w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""); }
+
+// the verse's important words in order, each once, without surrounding punctuation
+function keyWords(text) {
+  const out = [], seen = new Set();
+  normalize(text).split(" ").forEach(function (w) {
+    const k = wordKey(w);
+    if (!k || FILLER_WORDS.has(k) || seen.has(k)) return;
+    seen.add(k);
+    out.push(w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
+  });
+  return out;
+}
+
 function fmtTime(seconds) {
   const s = Math.max(0, Math.ceil(seconds - 1e-9));
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -722,7 +830,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("correct").hidden = !tb; $("incorrect").hidden = !tb; $("undo").hidden = !tb;
     if (tb) {
       // tester mode: no answer box and no review step; marking moves straight on
-      ["check", "hint", "show", "next"].forEach(function (id) { $(id).hidden = true; });
+      ["check", "hint", "ctxHint", "show", "next"].forEach(function (id) { $(id).hidden = true; });
       $("undo").disabled = !S.history.length || S.timeUp;
       return;
     }
@@ -735,7 +843,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       if (S.mode === "range") S.rangeLeft = left;
       showTime(left, true);
     }
-    $("check").hidden = fin; $("hint").hidden = fin; $("show").hidden = fin;
+    $("check").hidden = fin; $("hint").hidden = fin; $("ctxHint").hidden = fin; $("show").hidden = fin;
     $("next").hidden = !fin;
     $("answer").readOnly = fin;
     if (fin) {
@@ -747,11 +855,12 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   }
 
   function showQuestion() {
-    S.attempts = 0; S.hints = 0;
+    S.attempts = 0; S.hints = 0; S.ctxHints = 0;
     S.hadMistake = S.flagged.has(cur());
     const p = refParts(cur());
     $("ref").textContent = BOOK + " " + p[0] + ":" + p[1];
     $("hintLine").textContent = "";
+    $("ctxLine").textContent = "";
     $("answer").value = "";
     $("msg").textContent = ""; $("msg").className = "";
     $("diffWrap").hidden = true;
@@ -830,7 +939,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const ops = diffOps(tokens(verseText(), key), tokens(typed, key), key);
     const wrong = ops.filter(function (o) { return o.t !== "eq"; });
     if (!wrong.length) {
-      const clean = S.attempts === 1 && S.hints === 0 && !S.hadMistake;
+      const clean = S.attempts === 1 && S.hints === 0 && S.ctxHints === 0 && !S.hadMistake;
       if (clean) S.clean++; else { S.assist++; S.helped.push(cur()); }
       setMsg(clean ? "Word perfect." : (S.attempts > 1 ? "Correct after " + S.attempts + " tries." : "Correct (hints used)."), "good");
       $("diffWrap").hidden = true;
@@ -861,6 +970,18 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     setMsg("Here is the verse.", "");
     setPhase("next");
     updateProgress();
+  }
+
+  // reveal one more key word of the verse (in verse order), skipping filler words
+  function contextHint() {
+    if (!S || S.phase !== "ask") return;
+    const words = keyWords(verseText());
+    if (!words.length) { $("ctxLine").textContent = "This verse has no key words beyond common ones."; return; }
+    S.ctxHints = Math.min(S.ctxHints + 1, words.length);
+    const n = S.ctxHints;
+    $("ctxLine").textContent = "Key words: " + words.slice(0, n).join("  \u00b7  ") +
+      (n < words.length ? "  \u2026" : "  (that's all of them)");
+    $("answer").focus({ preventScroll: true });
   }
 
   function hint() {
@@ -929,7 +1050,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       const ops = typed.trim() ? diffOps(tokens(verseText(), key), tokens(typed, key), key) : null;
       if (ops && ops.every(function (o) { return o.t === "eq"; })) {
         // what you typed is already right, so it still counts
-        const clean = S.attempts === 0 && S.hints === 0 && !S.hadMistake;
+        const clean = S.attempts === 0 && S.hints === 0 && S.ctxHints === 0 && !S.hadMistake;
         if (clean) S.clean++; else { S.assist++; S.helped.push(cur()); }
         setMsg("Time's up, but what you typed is right.", "good");
         $("diffWrap").hidden = true;
@@ -966,7 +1087,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     }
     let start;
     if (S.phase === "ask") {
-      if (S.hints || S.hadMistake) S.flagged.add(cur());   // this verse goes back in the pile, marked
+      if (S.hints || S.ctxHints || S.hadMistake) S.flagged.add(cur());   // this verse goes back in the pile, marked
       start = S.i;
     } else {
       start = S.i + 1;                                      // this verse is already marked
@@ -976,7 +1097,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     S.i = start;
     S.paused = true;
     $("answer").value = ""; $("answer").blur();
-    $("ref").textContent = ""; $("hintLine").textContent = "";
+    $("ref").textContent = ""; $("hintLine").textContent = ""; $("ctxLine").textContent = "";
     setMsg("", ""); $("diffWrap").hidden = true;
     showOnly("paused");
     const n = rest.length;
@@ -1078,10 +1199,87 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   // same verses, new order, same timer settings as the run just finished
   $("again").addEventListener("click", function () { begin(S.all, S.label, S.timer, S.tester); });
 
+  // ---------- settings page
+  const STYLE_NOTES = {
+    normal: "Everyday colour schemes: light, dark, and cool (blue) or warm (book paper) tints. Automatic follows your phone's light or dark mode.",
+    contrast: "The strongest difference between text and background, for easier reading.",
+    colourful: "Soft pastel tints from all around the colour wheel, gentle on the eyes."
+  };
+  function currentTheme() { let k = "auto"; try { k = localStorage.getItem(THEME_KEY) || "auto"; } catch (e) {} return THEMES[k] ? k : "auto"; }
+  let settingsStyle = "normal";
+
+  function showSettings() {
+    stopTick();
+    if (S) S.deadline = null;
+    $("setup").hidden = true;
+    $("session").hidden = true;
+    $("settings").hidden = false;
+    const k = currentTheme();
+    renderStyle(k === "auto" ? "normal" : THEMES[k].style);
+    window.scrollTo(0, 0);
+  }
+
+  // a small preview of a theme, drawn in that theme's own colours
+  function swatch(key, t, name) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "swatch";
+    b.setAttribute("aria-pressed", currentTheme() === key ? "true" : "false");
+    const pv = document.createElement("span"); pv.className = "pv";
+    const card = document.createElement("span"); card.className = "pv-card";
+    const l1 = document.createElement("span"); l1.className = "pv-line";
+    const l2 = document.createElement("span"); l2.className = "pv-line";
+    const row = document.createElement("span"); row.className = "pv-row";
+    const btn = document.createElement("span"); btn.className = "pv-btn";
+    const mk = document.createElement("span"); mk.className = "pv-mark";
+    if (t) {
+      pv.style.background = t.bg; card.style.background = t.surface; card.style.borderColor = t.line;
+      l1.style.background = t.fg; l1.style.width = "80%"; l2.style.background = t.muted; l2.style.width = "55%";
+      btn.style.background = t.accent; mk.style.background = t.mark;
+    } else {          // Automatic: half light, half dark
+      pv.style.background = "linear-gradient(135deg, #f3f6f7 50%, #11181b 50%)";
+      card.style.background = "linear-gradient(135deg, #ffffff 50%, #192327 50%)"; card.style.borderColor = "#93a6ac";
+      l1.style.background = "#55676d"; l1.style.width = "80%"; l2.style.background = "#93a6ac"; l2.style.width = "55%";
+      btn.style.background = "#1b6872"; mk.style.background = "#f3dc8f";
+    }
+    row.appendChild(btn); row.appendChild(mk);
+    card.appendChild(l1); card.appendChild(l2); card.appendChild(row);
+    pv.appendChild(card);
+    const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = name;
+    b.appendChild(pv); b.appendChild(nm);
+    b.addEventListener("click", function () {
+      try { localStorage.setItem(THEME_KEY, key); } catch (e) { /* applies for now, not remembered */ }
+      applyTheme(key);
+      renderStyle(settingsStyle);
+    });
+    return b;
+  }
+
+  // show the themes in one style group
+  function renderStyle(style) {
+    settingsStyle = style;
+    document.querySelectorAll("#styleTabs button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.style === style ? "true" : "false");
+    });
+    $("styleNote").textContent = STYLE_NOTES[style];
+    const box = $("swatches");
+    box.textContent = "";
+    if (style === "normal") box.appendChild(swatch("auto", null, "Automatic"));
+    Object.keys(THEMES).forEach(function (k) {
+      if (THEMES[k].style === style) box.appendChild(swatch(k, THEMES[k], THEMES[k].name));
+    });
+  }
+  document.querySelectorAll("#styleTabs button").forEach(function (b) {
+    b.addEventListener("click", function () { renderStyle(b.dataset.style); });
+  });
+  $("openSettings").addEventListener("click", showSettings);
+  $("setMenu").addEventListener("click", function () { showSetup(); });
+
   function showSetup() {
     stopTick();
     if (S) S.deadline = null;
     $("session").hidden = true;
+    $("settings").hidden = true;
     $("setup").hidden = false;
     updateRangeMsg();
     window.scrollTo(0, 0);
@@ -1091,6 +1289,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
 
   $("check").addEventListener("click", check);
   $("hint").addEventListener("click", hint);
+  $("ctxHint").addEventListener("click", contextHint);
   $("show").addEventListener("click", showVerse);
   $("next").addEventListener("click", next);
   $("pause").addEventListener("click", pause);
