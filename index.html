@@ -84,7 +84,7 @@ code { font-size: 0.92em; background: var(--accent-soft); padding: 0 4px; border
 .err { color: var(--bad) !important; }
 .ok { color: var(--good); }
 .block { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
-.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 24px 36px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 24px 36px; }
 .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
 button, input, textarea { font: inherit; color: inherit; }
@@ -147,7 +147,7 @@ input[type="number"]:disabled { opacity: 0.5; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; font-weight: 500; }
 .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; }
 .indent { padding-left: 30px; }
-.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 10px 36px; }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 10px 36px; }
 .opt { min-width: 0; }
 .tip { padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); }
 
@@ -263,6 +263,22 @@ select, input[type="text"] {
 button.danger { border-color: var(--bad); color: var(--bad); font-weight: 700; }
 
 /* guide: one step at a time */
+/* inputs stay at 16px or more, so iPhone doesn't zoom in when you tap them at the smallest text size */
+input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
+/* fonts page */
+.sizes { max-width: 30rem; display: flex; flex-direction: column; gap: 4px; }
+.sizes input[type="range"] { width: 100%; accent-color: var(--accent); height: 32px; margin: 0; }
+.size-stops { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.size-stops button { border: 0; background: none; min-height: 36px; padding: 4px 0; font-size: 0.85rem; color: var(--muted); font-weight: 400; }
+.size-stops button:first-child { text-align: left; } .size-stops button:last-child { text-align: right; }
+.size-stops button[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
+.fontgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 10px; }
+.fontopt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left; min-height: 0; }
+.fontopt .fs { font-size: 1.3rem; color: var(--fg); }
+.fontopt .fn { font-size: 0.82rem; color: var(--muted); font-family: var(--font-ui); }
+.fontopt[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
+.fontopt[aria-pressed="true"] .fn { color: var(--accent); font-weight: 700; }
+.preview { display: flex; flex-direction: column; gap: 8px; }
 .guide { display: flex; flex-direction: column; gap: 16px; }
 .guide-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .guide-body { display: flex; flex-direction: column; gap: 10px; max-width: 40rem; }
@@ -306,6 +322,53 @@ function applyTheme(key) {
   try { key = localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { /* no storage: automatic */ }
   applyTheme(THEMES[key] ? key : "auto");
 })();
+
+// Fonts (Settings -> Fonts): five text sizes and nine easy-to-read fonts from Google Fonts.
+// kind "serif": verses and headings in that font, buttons in the phone's own font.
+// kind "sans": everything in that font. "classic" is the app's original pairing.
+const FONT_SIZES = [["Small", 90], ["Normal", 100], ["Large", 112.5], ["Larger", 125], ["Largest", 140]];
+const FONTS = [
+  { key: "classic", name: "Classic", family: "Alegreya", kind: "pair", q: "" },
+  { key: "atkinson", name: "Atkinson Hyperlegible", family: "Atkinson Hyperlegible", kind: "sans", q: "Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400" },
+  { key: "lexend", name: "Lexend", family: "Lexend", kind: "sans", q: "Lexend:wght@400;500;700" },
+  { key: "opensans", name: "Open Sans", family: "Open Sans", kind: "sans", q: "Open+Sans:ital,wght@0,400;0,700;1,400" },
+  { key: "nunito", name: "Nunito", family: "Nunito", kind: "sans", q: "Nunito:ital,wght@0,400;0,700;1,400" },
+  { key: "literata", name: "Literata", family: "Literata", kind: "serif", q: "Literata:ital,wght@0,400;0,700;1,400" },
+  { key: "merriweather", name: "Merriweather", family: "Merriweather", kind: "serif", q: "Merriweather:ital,wght@0,400;0,700;1,400" },
+  { key: "sourceserif", name: "Source Serif", family: "Source Serif 4", kind: "serif", q: "Source+Serif+4:ital,wght@0,400;0,700;1,400" },
+  { key: "lora", name: "Lora", family: "Lora", kind: "serif", q: "Lora:ital,wght@0,400;0,700;1,400" }
+];
+const FONT_KEY = "scripture-memory-fonts-v1";
+const SANS_STACK = '-apple-system, system-ui, "Segoe UI", sans-serif';
+function fontLink(id, query) {           // load a font from Google Fonts once
+  if (!query || document.getElementById(id)) return;
+  const l = document.createElement("link");
+  l.id = id; l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?" + query + "&display=swap";
+  document.head.appendChild(l);
+}
+function applyFonts(o) {
+  const root = document.documentElement;
+  const size = FONT_SIZES[o.size] || FONT_SIZES[1];
+  root.style.fontSize = size[1] === 100 ? "" : size[1] + "%";   // every rem size in the app scales with this
+  const f = FONTS.find(function (x) { return x.key === o.font; }) || FONTS[0];
+  if (f.kind === "pair") {
+    root.style.removeProperty("--font-display"); root.style.removeProperty("--font-ui");
+  } else {
+    fontLink("font-" + f.key, "family=" + f.q);
+    const fam = '"' + f.family + '"';
+    root.style.setProperty("--font-display", fam + (f.kind === "serif" ? ', Georgia, "Times New Roman", serif' : ", " + SANS_STACK));
+    root.style.setProperty("--font-ui", f.kind === "serif" ? SANS_STACK : fam + ", " + SANS_STACK);
+  }
+}
+function readFonts() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(FONT_KEY) || "null"); } catch (e) { o = null; }
+  o = o || {};
+  return { size: Number.isInteger(o.size) && o.size >= 0 && o.size < FONT_SIZES.length ? o.size : 1,
+           font: FONTS.some(function (x) { return x.key === o.font; }) ? o.font : "classic" };
+}
+applyFonts(readFonts());
 </script>
 </head>
 <body>
@@ -401,6 +464,7 @@ function applyTheme(key) {
         <button type="button" class="menu-btn" id="setMenu">&larr; Main menu</button>
         <button type="button" class="nav-btn" id="navTheme" aria-current="page">Theme</button>
         <button type="button" class="nav-btn" id="navText">Text</button>
+        <button type="button" class="nav-btn" id="navFonts">Fonts</button>
         <!-- more settings pages: add a button here and a pane below -->
       </nav>
       <div class="pane" id="themePane">
@@ -437,6 +501,30 @@ function applyTheme(key) {
         <section class="block">
           <h2>Your books</h2>
           <div class="booklist" id="bookList"></div>
+        </section>
+      </div>
+      <div class="pane" id="fontsPane" hidden>
+        <h1>Fonts</h1>
+        <p class="lede">Choose a text size and a font. They apply straight away and are remembered on this device.</p>
+        <section class="block">
+          <h2><label for="sizeRange">Text size</label></h2>
+          <div class="sizes">
+            <input type="range" id="sizeRange" min="0" max="4" step="1" value="1" aria-valuetext="Normal">
+            <div class="size-stops" id="sizeStops"></div>
+          </div>
+        </section>
+        <section class="block">
+          <h2>Font</h2>
+          <div class="fontgrid" id="fontGrid"></div>
+          <p class="note">Fonts download the first time you use them, so pick one while online. After that they work offline.</p>
+        </section>
+        <section class="block">
+          <h2>Preview</h2>
+          <div class="card preview">
+            <div class="ref" id="previewRef"></div>
+            <div class="diff" id="previewText"></div>
+            <p class="note">Buttons, labels and notes use this size too.</p>
+          </div>
         </section>
       </div>
     </div>
@@ -1828,7 +1916,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   let settingsStyle = "normal";
 
   // page: "theme" or "text" (add more pages: a nav button, a pane, and an entry here)
-  const SETTINGS_PAGES = { theme: ["navTheme", "themePane"], text: ["navText", "textPane"] };
+  const SETTINGS_PAGES = { theme: ["navTheme", "themePane"], text: ["navText", "textPane"], fonts: ["navFonts", "fontsPane"] };
   function showSettings(page) {
     page = SETTINGS_PAGES[page] ? page : "theme";
     stopTick();
@@ -1841,11 +1929,58 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     });
     if (page === "theme") { const k = currentTheme(); renderStyle(k === "auto" ? "normal" : THEMES[k].style); }
     if (page === "text") renderBookList();
+    if (page === "fonts") renderFonts();
     window.scrollTo(0, 0);
   }
   function showScreen(id) { ["setup", "session", "settings", "guide"].forEach(function (x) { $(x).hidden = x !== id; }); }
   $("navTheme").addEventListener("click", function () { showSettings("theme"); });
   $("navText").addEventListener("click", function () { showSettings("text"); });
+  $("navFonts").addEventListener("click", function () { showSettings("fonts"); });
+
+  // ---------- fonts page
+  let fontSet = readFonts();
+  function saveFonts() {
+    try { localStorage.setItem(FONT_KEY, JSON.stringify(fontSet)); } catch (e) { /* applies for now, not remembered */ }
+    applyFonts(fontSet);
+    renderFonts();
+  }
+  function renderFonts() {
+    // load all nine so each choice can be shown in its own lettering
+    fontLink("font-all", FONTS.filter(function (f) { return f.q; }).map(function (f) { return "family=" + f.q; }).join("&"));
+    $("sizeRange").value = fontSet.size;
+    $("sizeRange").setAttribute("aria-valuetext", FONT_SIZES[fontSet.size][0]);
+    const stops = $("sizeStops");
+    stops.textContent = "";
+    FONT_SIZES.forEach(function (z, i) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = z[0];
+      b.setAttribute("aria-pressed", i === fontSet.size ? "true" : "false");
+      b.addEventListener("click", function () { fontSet.size = i; saveFonts(); });
+      stops.appendChild(b);
+    });
+    const grid = $("fontGrid");
+    grid.textContent = "";
+    FONTS.forEach(function (f) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "fontopt";
+      b.setAttribute("aria-pressed", f.key === fontSet.font ? "true" : "false");
+      const sample = document.createElement("span"); sample.className = "fs"; sample.textContent = "Aa  Grace";
+      sample.style.fontFamily = '"' + f.family + '", ' + (f.kind === "sans" ? SANS_STACK : "Georgia, serif");
+      const nm = document.createElement("span"); nm.className = "fn";
+      nm.textContent = f.name + (f.key === "classic" ? " (original)" : "") + (f.key === fontSet.font ? "  \u2713" : "");
+      b.appendChild(sample); b.appendChild(nm);
+      b.addEventListener("click", function () { fontSet.font = f.key; saveFonts(); });
+      grid.appendChild(b);
+    });
+    // preview: the first verse of your chosen book, or a sample line
+    const first = idx.chapters.length ? idx.chapters[0] + ":" + idx.verses[idx.chapters[0]][0] : null;
+    $("previewRef").textContent = first ? bookTitle + " " + first : "Sample 1:1";
+    $("previewText").textContent = first ? verses.get(first) : "Add a book in Settings \u2192 Text to preview its first verse here.";
+  }
+  $("sizeRange").addEventListener("input", function () {
+    const i = Number($("sizeRange").value);
+    if (i !== fontSet.size) { fontSet.size = i; saveFonts(); }
+  });
   $("toText").addEventListener("click", function () { showSettings("text"); });
 
   // a small preview of a theme, drawn in that theme's own colours
@@ -2007,7 +2142,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<ul><li><strong>Retry</strong> tests just the verses you missed. Tick <em>Also retry verses I got right with help</em> to include those too.</li><li><strong>Same range, new order</strong> runs the whole range again.</li><li><strong>Choose another range</strong> goes back to the main menu.</li></ul>",
       d: '<div class="tally"><div class="g"><b>5</b><span>right first try</span></div><div><b>1</b><span>with help</span></div><div class="b"><b>1</b><span>wrong</span></div></div>' },
     { k: "Themes", t: "Make it yours",
-      b: "<p>In <strong>Settings &rarr; Theme</strong>, choose a colour style: <strong>Normal</strong> (Automatic, Light, Dark, Cool or Warm paper), <strong>High contrast</strong>, or <strong>Colourful</strong> pastels.</p>" +
+      b: "<p>In <strong>Settings &rarr; Fonts</strong>, slide the text size from Small to Largest and pick from nine easy-to-read fonts.</p>" +
+         "<p>In <strong>Settings &rarr; Theme</strong>, choose a colour style: <strong>Normal</strong> (Automatic, Light, Dark, Cool or Warm paper), <strong>High contrast</strong>, or <strong>Colourful</strong> pastels.</p>" +
          "<p>On iPhone, open the app in Safari and use <strong>Share &rarr; Add to Home Screen</strong>. It then opens full screen like an app and works offline.</p>" +
          '<p><button type="button" class="link" data-go="theme">Open Settings &rarr; Theme</button></p>' }
   ];
