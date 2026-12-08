@@ -1,8 +1,9 @@
 // Scripture Memory offline cache.
 // Pages: try the network first (so updates show up), fall back to the saved copy offline.
 // Fonts: use the saved copy first.
-const CACHE = "scripture-memory-v1";
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
+const CACHE = "scripture-memory-v2";
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png",
+               "./pdfjs/pdf.min.js", "./pdfjs/pdf.worker.min.js"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }));
