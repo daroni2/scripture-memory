@@ -84,7 +84,7 @@ code { font-size: 0.92em; background: var(--accent-soft); padding: 0 4px; border
 .err { color: var(--bad) !important; }
 .ok { color: var(--good); }
 .block { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
-.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 24px 36px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 24px 36px; }
 .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
 button, input, textarea { font: inherit; color: inherit; }
@@ -99,6 +99,26 @@ button.good, button.bad { color: var(--on-mark); font-weight: 700; min-height: 5
 button.good { background: var(--good); border-color: var(--good); }
 button.bad { background: var(--bad); border-color: var(--bad); }
 .testerbox { display: flex; flex-direction: column; gap: 6px; }
+/* verse recognition: two scroll wheels (chapter, verse), like a phone's date picker */
+.recogbox { display: flex; flex-direction: column; gap: 12px; }
+.wheels { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.wheel-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.wheel-lab { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.wheel { position: relative; width: 6.5rem; height: 220px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); outline: none; }
+.wheel:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wheel::before { content: ""; position: absolute; left: 6px; right: 6px; top: 88px; height: 44px; border-radius: 8px;
+  background: var(--accent-soft); border: 1.5px solid var(--accent); pointer-events: none; }
+.wheel-scroll { position: relative; height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; padding-block: 88px;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+          mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+.wheel-scroll::-webkit-scrollbar { display: none; }
+.wheel-item { height: 44px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center;
+  font-family: var(--font-display); font-size: 1.5rem; color: var(--muted); font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; }
+.wheel-item.sel { color: var(--fg); font-weight: 700; }
+.wheel.off { opacity: 0.6; pointer-events: none; }
+.recog-answer { text-align: center; font-family: var(--font-display); font-size: 1.15rem; }
+.recog-answer strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
 button.link {
   border: 0; background: none; padding: 4px 0; min-height: 0; color: var(--accent);
   text-decoration: underline; text-underline-offset: 3px; align-self: flex-start; text-align: left;
@@ -127,7 +147,7 @@ input[type="number"]:disabled { opacity: 0.5; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; font-weight: 500; }
 .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex: none; }
 .indent { padding-left: 30px; }
-.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 10px 36px; }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 10px 36px; }
 .opt { min-width: 0; }
 .tip { padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); }
 
@@ -243,6 +263,22 @@ select, input[type="text"] {
 button.danger { border-color: var(--bad); color: var(--bad); font-weight: 700; }
 
 /* guide: one step at a time */
+/* inputs stay at 16px or more, so iPhone doesn't zoom in when you tap them at the smallest text size */
+input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
+/* fonts page */
+.sizes { max-width: 30rem; display: flex; flex-direction: column; gap: 4px; }
+.sizes input[type="range"] { width: 100%; accent-color: var(--accent); height: 32px; margin: 0; }
+.size-stops { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.size-stops button { border: 0; background: none; min-height: 36px; padding: 4px 0; font-size: 0.85rem; color: var(--muted); font-weight: 400; }
+.size-stops button:first-child { text-align: left; } .size-stops button:last-child { text-align: right; }
+.size-stops button[aria-pressed="true"] { color: var(--accent); font-weight: 700; }
+.fontgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 10px; }
+.fontopt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left; min-height: 0; }
+.fontopt .fs { font-size: 1.3rem; color: var(--fg); }
+.fontopt .fn { font-size: 0.82rem; color: var(--muted); font-family: var(--font-ui); }
+.fontopt[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
+.fontopt[aria-pressed="true"] .fn { color: var(--accent); font-weight: 700; }
+.preview { display: flex; flex-direction: column; gap: 8px; }
 .guide { display: flex; flex-direction: column; gap: 16px; }
 .guide-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .guide-body { display: flex; flex-direction: column; gap: 10px; max-width: 40rem; }
@@ -286,6 +322,53 @@ function applyTheme(key) {
   try { key = localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { /* no storage: automatic */ }
   applyTheme(THEMES[key] ? key : "auto");
 })();
+
+// Fonts (Settings -> Fonts): five text sizes and nine easy-to-read fonts from Google Fonts.
+// kind "serif": verses and headings in that font, buttons in the phone's own font.
+// kind "sans": everything in that font. "classic" is the app's original pairing.
+const FONT_SIZES = [["Small", 90], ["Normal", 100], ["Large", 112.5], ["Larger", 125], ["Largest", 140]];
+const FONTS = [
+  { key: "classic", name: "Classic", family: "Alegreya", kind: "pair", q: "" },
+  { key: "atkinson", name: "Atkinson Hyperlegible", family: "Atkinson Hyperlegible", kind: "sans", q: "Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400" },
+  { key: "lexend", name: "Lexend", family: "Lexend", kind: "sans", q: "Lexend:wght@400;500;700" },
+  { key: "opensans", name: "Open Sans", family: "Open Sans", kind: "sans", q: "Open+Sans:ital,wght@0,400;0,700;1,400" },
+  { key: "nunito", name: "Nunito", family: "Nunito", kind: "sans", q: "Nunito:ital,wght@0,400;0,700;1,400" },
+  { key: "literata", name: "Literata", family: "Literata", kind: "serif", q: "Literata:ital,wght@0,400;0,700;1,400" },
+  { key: "merriweather", name: "Merriweather", family: "Merriweather", kind: "serif", q: "Merriweather:ital,wght@0,400;0,700;1,400" },
+  { key: "sourceserif", name: "Source Serif", family: "Source Serif 4", kind: "serif", q: "Source+Serif+4:ital,wght@0,400;0,700;1,400" },
+  { key: "lora", name: "Lora", family: "Lora", kind: "serif", q: "Lora:ital,wght@0,400;0,700;1,400" }
+];
+const FONT_KEY = "scripture-memory-fonts-v1";
+const SANS_STACK = '-apple-system, system-ui, "Segoe UI", sans-serif';
+function fontLink(id, query) {           // load a font from Google Fonts once
+  if (!query || document.getElementById(id)) return;
+  const l = document.createElement("link");
+  l.id = id; l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?" + query + "&display=swap";
+  document.head.appendChild(l);
+}
+function applyFonts(o) {
+  const root = document.documentElement;
+  const size = FONT_SIZES[o.size] || FONT_SIZES[1];
+  root.style.fontSize = size[1] === 100 ? "" : size[1] + "%";   // every rem size in the app scales with this
+  const f = FONTS.find(function (x) { return x.key === o.font; }) || FONTS[0];
+  if (f.kind === "pair") {
+    root.style.removeProperty("--font-display"); root.style.removeProperty("--font-ui");
+  } else {
+    fontLink("font-" + f.key, "family=" + f.q);
+    const fam = '"' + f.family + '"';
+    root.style.setProperty("--font-display", fam + (f.kind === "serif" ? ', Georgia, "Times New Roman", serif' : ", " + SANS_STACK));
+    root.style.setProperty("--font-ui", f.kind === "serif" ? SANS_STACK : fam + ", " + SANS_STACK);
+  }
+}
+function readFonts() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(FONT_KEY) || "null"); } catch (e) { o = null; }
+  o = o || {};
+  return { size: Number.isInteger(o.size) && o.size >= 0 && o.size < FONT_SIZES.length ? o.size : 1,
+           font: FONTS.some(function (x) { return x.key === o.font; }) ? o.font : "classic" };
+}
+applyFonts(readFonts());
 </script>
 </head>
 <body>
@@ -365,11 +448,12 @@ function applyTheme(key) {
       <button class="primary" id="start" type="button" disabled>Start</button>
       <!-- second way to run the same range: another person marks each verse -->
       <button id="startTester" type="button" disabled>Start with a tester</button>
-      <!-- third way: just list the range's verses, in Bible order or shuffled -->
-      <button id="createList" type="button" disabled>Create list</button>
+      <!-- third way: see the verse, find its chapter and verse on two wheels -->
+      <button id="startRecog" type="button" disabled>Verse recognition</button>
       <span class="note" id="startNote">Add a book in Settings &rarr; Text to begin.</span>
     </div>
     <p class="note">Start with a tester: the verse is shown on screen for someone to follow while you say it aloud. They press Correct or Incorrect, and incorrect verses go on the retry list. Random order, timers and Pause still apply; the marking options don't.</p>
+    <p class="note">Verse recognition: the verse is shown and you turn two wheels to its chapter and verse. The wheels only go as far as the book's last chapter and that chapter's last verse. Wrong answers go on the retry list.</p>
   </section>
 
   <!-- ======================= SETTINGS ======================= -->
@@ -380,6 +464,7 @@ function applyTheme(key) {
         <button type="button" class="menu-btn" id="setMenu">&larr; Main menu</button>
         <button type="button" class="nav-btn" id="navTheme" aria-current="page">Theme</button>
         <button type="button" class="nav-btn" id="navText">Text</button>
+        <button type="button" class="nav-btn" id="navFonts">Fonts</button>
         <!-- more settings pages: add a button here and a pane below -->
       </nav>
       <div class="pane" id="themePane">
@@ -418,6 +503,30 @@ function applyTheme(key) {
           <div class="booklist" id="bookList"></div>
         </section>
       </div>
+      <div class="pane" id="fontsPane" hidden>
+        <h1>Fonts</h1>
+        <p class="lede">Choose a text size and a font. They apply straight away and are remembered on this device.</p>
+        <section class="block">
+          <h2><label for="sizeRange">Text size</label></h2>
+          <div class="sizes">
+            <input type="range" id="sizeRange" min="0" max="4" step="1" value="1" aria-valuetext="Normal">
+            <div class="size-stops" id="sizeStops"></div>
+          </div>
+        </section>
+        <section class="block">
+          <h2>Font</h2>
+          <div class="fontgrid" id="fontGrid"></div>
+          <p class="note">Fonts download the first time you use them, so pick one while online. After that they work offline.</p>
+        </section>
+        <section class="block">
+          <h2>Preview</h2>
+          <div class="card preview">
+            <div class="ref" id="previewRef"></div>
+            <div class="diff" id="previewText"></div>
+            <p class="note">Buttons, labels and notes use this size too.</p>
+          </div>
+        </section>
+      </div>
     </div>
   </section>
 
@@ -439,28 +548,6 @@ function applyTheme(key) {
         <button type="button" class="primary" id="guideNext">Next</button>
       </div>
       <div class="dots" id="guideDots" aria-label="Guide steps"></div>
-    </div>
-  </section>`
-
-    <!-- ======================= LIST SCREEN ======================= -->
-  <section id="vlist" class="stack" hidden>
-    <div class="bar">
-      <div class="bar-top">
-        <strong id="listLabel"></strong>
-        <div class="bar-right">
-          <button type="button" class="menu-btn" id="listMenu">&larr; Main menu</button>
-        </div>
-      </div>
-    </div>
-    <div class="card">
-      <div id="listTitle" class="ref"></div>
-      <div class="list" id="listBody"></div>
-      <p class="note" id="listNote"></p>
-      <div class="btns">
-        <button id="listReshuffle" type="button">Shuffle again</button>
-        <button id="listCopy" type="button">Copy list</button>
-        <button class="primary" id="listBack" type="button">Back to the range</button>
-      </div>
     </div>
   </section>
 
@@ -487,6 +574,18 @@ function applyTheme(key) {
       <div id="testerBox" class="testerbox" hidden>
         <p class="note">The verse, for the tester to follow:</p>
         <div id="testerText" class="diff"></div>
+      </div>
+      <!-- verse recognition: the verse, then chapter and verse wheels -->
+      <div id="recogBox" class="recogbox" hidden>
+        <div id="recogText" class="diff"></div>
+        <div class="wheels">
+          <div class="wheel-col"><span class="wheel-lab" id="chapLab">Chapter</span>
+            <div class="wheel" id="chapWheel" tabindex="0" role="spinbutton" aria-labelledby="chapLab"><div class="wheel-scroll"></div></div></div>
+          <div class="wheel-col"><span class="wheel-lab" id="verseLab">Verse</span>
+            <div class="wheel" id="verseWheel" tabindex="0" role="spinbutton" aria-labelledby="verseLab"><div class="wheel-scroll"></div></div></div>
+        </div>
+        <p class="recog-answer">Your answer: <strong id="recogPick"></strong></p>
+        <p class="note" id="recogLimits" style="text-align:center"></p>
       </div>
       <!-- keyboard suggestions, autocorrect and spellcheck are on, so the iPhone shows its suggestion bar -->
       <textarea id="answer" rows="5" spellcheck="true" autocorrect="on" autocapitalize="sentences"
@@ -720,7 +819,10 @@ const PDF_LEFT_MARGIN = 0.16;   // fraction of page width where a journal's side
 
 // side-margin text (e.g. "romans1-2"), used to find a journal's pages for one book
 function pdfMarginText(page) {
-  return page.items.filter(function (i) { return i.x < PDF_LEFT_MARGIN * page.width && i.str.trim(); })
+  // only text that sits inside the margin: a body line or title that starts near the
+  // left edge (like "James" at the top of a plain page) runs on past it and doesn't count
+  const edge = PDF_LEFT_MARGIN * page.width;
+  return page.items.filter(function (i) { return i.x < edge && i.str.trim() && (!i.upright || i.x + i.w <= edge + 1); })
     .sort(function (a, b) { return a.y - b.y; })
     .map(function (i) { return i.str; }).join("").replace(/\s+/g, "").toLowerCase();
 }
@@ -796,15 +898,28 @@ function extractBook(pages, bookName) {
 
   const verses = [];
   let chapter = null, verse = null, buf = [];
-  function flush() { if (chapter !== null && verse !== null) verses.push([chapter, verse, cleanVerse(buf.join(""))]); }
+  let expect = null;   // after a "Chapter 3" heading, a repeated "3" is not a verse number
+  function flush() {
+    const text = cleanVerse(buf.join(""));
+    if (chapter !== null && verse !== null && text) verses.push([chapter, verse, text]);
+  }
   pageSpans.forEach(function (spans) {
     pdfRows(spans, body * 0.6).forEach(function (row) {
       let lastX1 = null;
       row.forEach(function (s) {
         const t = s.text;
-        if (/^\d+$/.test(t.trim())) {              // a number: chapter (large) or verse (small)
+        const head = /^\s*chapter\s+(\d+)\s*$/i.exec(t);
+        if (head && s.size >= body * 0.95) {        // a written heading, like "Chapter 3"
           flush(); buf = [];
+          chapter = expect = Number(head[1]); verse = 1;
+          lastX1 = null;
+          return;
+        }
+        if (/^\d+$/.test(t.trim())) {              // a number: chapter (large) or verse (small)
           const n = Number(t.trim());
+          if (n === expect && !buf.join("").trim()) { expect = null; return; }  // chapter number repeated at verse 1
+          expect = null;
+          flush(); buf = [];
           if (s.size > body * 1.10) { chapter = n; verse = 1; } else verse = n;
           lastX1 = null;
           return;
@@ -999,7 +1114,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("bookInfo").textContent = b ? describe(b.text) : "No books yet. Add one in Settings \u2192 Text.";
     $("start").disabled = !b;
     $("startTester").disabled = !b;
-    $("createList").disabled = !b;
+    $("startRecog").disabled = !b;
     $("startNote").textContent = b ? "" : "Add a book in Settings \u2192 Text to begin.";
     // if the range doesn't fit this book, start it at the first chapter
     if (b && readRange().error) {
@@ -1014,12 +1129,37 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   // ----- reading a PDF: pdf.js (a free PDF reader, Apache licence) ships with the app in pdfjs/
   // and is only loaded when you choose a PDF. The PDF is read on this device.
   let pdfjsLib = null;
+  // The PDF reader (pdf.js) lives in the site's pdfjs folder. If that copy can't be
+  // loaded, the same version is fetched from a public library site instead.
+  const PDFJS_VERSION = "6.2.108";
+  let pdfjsProblem = "";
   async function loadPdfjs() {
     if (pdfjsLib) return pdfjsLib;
-    const base = new URL("pdfjs/", document.baseURI).href;
-    pdfjsLib = await import(base + "pdf.min.js");
-    pdfjsLib.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.js";
-    return pdfjsLib;
+    const local = new URL("pdfjs/", document.baseURI).href;
+    const cdn = "https://cdn.jsdelivr.net/npm/pdfjs-dist@" + PDFJS_VERSION + "/legacy/build/";
+    const places = [[local + "pdf.min.js", local + "pdf.worker.min.js"], [cdn + "pdf.min.mjs", cdn + "pdf.worker.min.mjs"]];
+    const problems = [];
+    for (const [lib, worker] of places) {
+      try {
+        const m = await import(lib);
+        m.GlobalWorkerOptions.workerSrc = worker;
+        pdfjsLib = m;
+        return m;
+      } catch (e) {
+        problems.push(lib + ": " + (e && e.message || e));
+      }
+    }
+    if (window.console) console.error("PDF reader didn't load:\n" + problems.join("\n"));
+    // say which problem it most likely is
+    let missing = false;
+    try { missing = (await fetch(places[0][0], { method: "HEAD", cache: "no-store" })).status === 404; } catch (e) {}
+    const syntax = problems.some(function (p) { return /SyntaxError|Unexpected|expected/i.test(p); });
+    pdfjsProblem = missing
+      ? "this site's pdfjs folder is missing. Upload the pdfjs folder (with pdf.min.js and pdf.worker.min.js inside) to your GitHub repository next to index.html"
+      : syntax
+        ? "this browser is too old for it. Update iOS (Settings \u2192 General \u2192 Software Update) and try again"
+        : "the reader's files couldn't be downloaded. Check your internet connection and try again";
+    throw new Error("PDF reader didn't load");
   }
   async function readPdfPages(file, onPage) {
     const lib = await loadPdfjs();
@@ -1057,7 +1197,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const r = extractBook(lastPdf.pages, $("newTitle").value.trim() || titleFromFile(lastPdf.name));
     if (!r.lines.length) {
       pending = null; $("addBook").disabled = true;
-      setStatus("Couldn't find any verses in " + lastPdf.name + ". The app looks for large chapter numbers and small verse numbers, as in a printed Bible.", "err");
+      setStatus("Couldn't find any verses in " + lastPdf.name + ". The app looks for chapter numbers (large numbers, or headings like \u201cChapter 3\u201d) and small verse numbers, as in a printed Bible.", "err");
       return;
     }
     acceptText(r.lines.join("\n") + "\n", lastPdf.name,
@@ -1092,7 +1232,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       } catch (e) {
         lastPdf = null;
         if (window.console) console.error("PDF reading failed:", e);
-        setStatus("Couldn't read that PDF" + (pdfjsLib ? "" : ": the PDF reader didn't load. Check your internet connection and try again") + ".", "err");
+        setStatus(pdfjsLib
+          ? "Couldn't read that PDF (" + (e && e.message || "unknown error") + "). If it opens in other apps, try saving it again as a new PDF."
+          : "The PDF reader didn't load, so the PDF wasn't opened: " + (pdfjsProblem || "check your internet connection and try again") + ".", "err");
         return;
       }
       textFromPdf();
@@ -1236,7 +1378,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   function showOnly(id) { ["card", "paused", "done"].forEach(function (x) { $(x).hidden = x !== id; }); }
 
   // tester = true: the verse is shown and another person marks it Correct or Incorrect
-  function startRun(tester) {
+  function startRun(tester, recog) {
     const r = readRange();
     if (r.error) { updateRangeMsg(); return; }
     const list = buildRange(idx, r.c1, r.v1, r.c2, r.v2);
@@ -1246,73 +1388,16 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (err) { mainTimer.msg.textContent = err; mainTimer.msg.className = "note err"; return; }
     const skipped = list.length - have.length;
     const label = bookTitle + " " + r.c1 + ":" + r.v1 + "–" + r.c2 + ":" + r.v2 + " · " + have.length + " verses" +
-      (skipped ? " (" + skipped + " missing from file)" : "") + (tester ? " \u00b7 tester" : "");
-    begin(have, label, mainTimer, tester);
+      (skipped ? " (" + skipped + " missing from file)" : "") + (tester ? " \u00b7 tester" : "") +
+      (recog ? " \u00b7 recognition" : "");
+    begin(have, label, mainTimer, tester, recog);
   }
   $("start").addEventListener("click", function () { startRun(false); });
   $("startTester").addEventListener("click", function () { startRun(true); });
-
-  // ---------- Create list: show the range's verses as a plain list, shuffled or in Bible order
-  // It uses the same Book and Range you picked and the same Random order option as a run.
-  function createList() {
-    const r = readRange();
-    if (r.error) { updateRangeMsg(); return; }
-    const list = buildRange(idx, r.c1, r.v1, r.c2, r.v2);
-    const have = list.filter(function (x) { return verses.has(x); });
-    if (!have.length) { $("rangeMsg").textContent = "None of these verses are in the loaded file."; $("rangeMsg").className = "err"; return; }
-    showVerseList(have, $("optShuffle").checked);
-  }
-  $("createList").addEventListener("click", createList);
-
-  function showVerseList(list, shuffled) {
-    const order = shuffled ? shuffle(list) : list.slice();
-    $("listTitle").textContent = bookTitle;
-    $("listLabel").textContent = bookTitle + " " + order.length + (order.length === 1 ? " verse" : " verses");
-    const body = $("listBody");
-    body.textContent = "";
-    order.forEach(function (ref) {
-      const p = refParts(ref);
-      const line = document.createElement("div");
-      line.textContent = p[0] + ":" + p[1];
-      body.appendChild(line);
-    });
-    $("listNote").textContent = shuffled
-      ? "Random order, from the Random order option. Press Shuffle again for a different order."
-      : "Bible order, because Random order is unticked.";
-    $("listReshuffle").hidden = !shuffled;   // only offer a new shuffle when the option is on
-    showScreen("vlist");
-    window.scrollTo(0, 0);
-  }
-  $("listReshuffle").addEventListener("click", function () {
-    // shuffle again using the same verses now on screen
-    const lines = $("listBody").children;
-    const current = [];
-    for (let i = 0; i < lines.length; i++) {
-      const m = /^(\d+):(\d+)$/.exec(lines[i].textContent);
-      if (m) current.push(Number(m[1]) + ":" + Number(m[2]));
-    }
-    if (current.length) showVerseList(current, true);
-  });
-  $("listCopy").addEventListener("click", function () {
-    // copy the whole list (title first, then one verse reference per line)
-    const lines = [];
-    lines.push($("listTitle").textContent);
-    const body = $("listBody").children;
-    for (let i = 0; i < body.length; i++) lines.push(body[i].textContent);
-    const text = lines.join("\n");
-    const done = function (ok) {
-      $("listCopy").textContent = ok ? "Copied" : "Couldn't copy";
-      setTimeout(function () { $("listCopy").textContent = "Copy list"; }, 2000);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
-    } else { done(false); }
-  });
-  $("listMenu").addEventListener("click", showSetup);
-  $("listBack").addEventListener("click", showSetup);
+  $("startRecog").addEventListener("click", function () { startRun(false, true); });
 
   // Start a run over list. timer = whose settings apply (main for a new range, retry for retries).
-  function begin(list, label, timer, tester) {
+  function begin(list, label, timer, tester, recog) {
     stopTick();
     const ts = timer.setting();
     const mode = ts[2] ? null : ts[0];
@@ -1329,8 +1414,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       timer: timer, paused: false,
       tester: !!tester,          // a person marks each verse Correct / Incorrect
       history: [],               // [index, verse, correct, timedOut] for Undo
-      note: ""                   // message to show with the next verse
+      note: "",                  // message to show with the next verse
+      recog: !!recog             // verse recognition: find the chapter and verse
     };
+    // the wheels start at the range's first chapter; after that they keep your last answer
+    if (S.recog) setWheels(refParts(list[0])[0], 1);
     showScreen("session");
     showOnly("card");
     $("pause").hidden = false;
@@ -1370,7 +1458,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       if (S.mode === "range") S.rangeLeft = left;
       showTime(left, true);
     }
-    $("check").hidden = fin; $("hint").hidden = fin; $("ctxHint").hidden = fin; $("show").hidden = fin;
+    $("check").hidden = fin; $("hint").hidden = fin || S.recog; $("ctxHint").hidden = fin || S.recog; $("show").hidden = fin;
+    $("show").textContent = S.recog ? "Show answer" : "Show verse";
+    chapW.setDisabled(fin); verseW.setDisabled(fin);
     $("next").hidden = !fin;
     $("answer").readOnly = fin;
     if (fin) {
@@ -1391,8 +1481,14 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("answer").value = "";
     $("msg").textContent = ""; $("msg").className = "";
     $("diffWrap").hidden = true;
-    $("answer").hidden = S.tester;
+    $("answer").hidden = S.tester || S.recog;
     $("testerBox").hidden = !S.tester;
+    $("recogBox").hidden = !S.recog;
+    if (S.recog) {
+      $("ref").textContent = "Which chapter and verse?";
+      $("recogText").textContent = verseText();
+      chapW.refresh(); verseW.refresh();     // the wheels were hidden, so line them up again
+    }
     if (S.tester) {
       $("testerText").textContent = verseText();
       if (S.note) { setMsg(S.note, "bad"); S.note = ""; }
@@ -1401,7 +1497,118 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (S.mode === "verse") startTimer(S.secs);                       // fresh clock for every verse
     else if (S.mode === "range" && !S.timeUp) startTimer(S.rangeLeft); // whole-range clock carries on
     updateProgress();
-    if (!S.tester) $("answer").focus({ preventScroll: true });
+    if (!S.tester && !S.recog) $("answer").focus({ preventScroll: true });
+  }
+
+  // ---------- verse recognition: two scroll wheels
+  // A wheel is a scrolling list that snaps to the row in the middle band.
+  // Swipe or scroll it, tap a number, or use the arrow keys when it has focus.
+  function makeWheel(el, onSettle) {
+    const box = el.querySelector(".wheel-scroll"), ITEM = 44;
+    let values = [], index = 0, timer = null, off = false;
+    function mark(i) {
+      const items = box.children;
+      for (let k = 0; k < items.length; k++) items[k].classList.toggle("sel", k === i);
+    }
+    function settle() {
+      timer = null;
+      const i = Math.max(0, Math.min(values.length - 1, Math.round(box.scrollTop / ITEM)));
+      if (Math.abs(box.scrollTop - i * ITEM) > 1) box.scrollTo({ top: i * ITEM, behavior: "smooth" });
+      if (i !== index) { index = i; mark(i); el.setAttribute("aria-valuenow", values[i]); onSettle(); }
+    }
+    box.addEventListener("scroll", function () {
+      mark(Math.round(box.scrollTop / ITEM));                // live highlight while turning
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(settle, 110);
+    }, { passive: true });
+    box.addEventListener("click", function (e) {
+      const it = e.target.closest(".wheel-item");
+      if (it && !off) w.scrollToIndex(Number(it.dataset.i), true);
+    });
+    el.addEventListener("keydown", function (e) {
+      if (off) return;
+      const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 }[e.key];
+      if (step) { e.preventDefault(); w.scrollToIndex(index + step, true); }
+      else if (e.key === "Home") { e.preventDefault(); w.scrollToIndex(0, true); }
+      else if (e.key === "End") { e.preventDefault(); w.scrollToIndex(values.length - 1, true); }
+    });
+    const w = {
+      // show these numbers; keep the current one if it's still there, otherwise the nearest one
+      setValues: function (vals, keep) {
+        values = vals.slice();
+        box.textContent = "";
+        values.forEach(function (v, i) {
+          const d = document.createElement("div");
+          d.className = "wheel-item"; d.dataset.i = i; d.textContent = v;
+          box.appendChild(d);
+        });
+        el.setAttribute("aria-valuemin", values[0]);
+        el.setAttribute("aria-valuemax", values[values.length - 1]);
+        let i = values.indexOf(keep);
+        if (i < 0) { i = 0; values.forEach(function (v, k) { if (v <= keep) i = k; }); }
+        w.scrollToIndex(i, false);
+      },
+      scrollToIndex: function (i, smooth) {
+        i = Math.max(0, Math.min(values.length - 1, i));
+        const changed = i !== index;
+        index = i; mark(i); el.setAttribute("aria-valuenow", values[i]);
+        box.scrollTo({ top: i * ITEM, behavior: smooth ? "smooth" : "auto" });
+        if (changed) onSettle();
+      },
+      refresh: function () { box.scrollTop = index * ITEM; mark(index); },
+      value: function () { return values[index]; },
+      setDisabled: function (b) { off = b; el.classList.toggle("off", b); el.tabIndex = b ? -1 : 0; }
+    };
+    return w;
+  }
+  let wheelSync = false;
+  const chapW = makeWheel($("chapWheel"), function () {
+    // a new chapter: the verse wheel only goes up to that chapter's last verse
+    if (!wheelSync && idx.verses[chapW.value()]) verseW.setValues(idx.verses[chapW.value()], verseW.value());
+    showPick();
+  });
+  const verseW = makeWheel($("verseWheel"), function () { showPick(); });
+  // put both wheels on a chapter and verse (limits come from the chosen book's text)
+  function setWheels(c, v) {
+    if (!idx.chapters.length) return;
+    wheelSync = true;
+    chapW.setValues(idx.chapters, c);
+    wheelSync = false;
+    verseW.setValues(idx.verses[chapW.value()], v);
+    showPick();
+  }
+  function showPick() {
+    const c = chapW.value(), v = verseW.value();
+    if (c === undefined) return;
+    $("recogPick").textContent = c + ":" + (v === undefined ? "" : v);
+    const last = idx.chapters[idx.chapters.length - 1], vs = idx.verses[c] || [];
+    $("recogLimits").textContent = bookTitle + " has " + last + " chapter" + (last === 1 ? "" : "s") +
+      (vs.length ? " \u00b7 chapter " + c + " goes up to verse " + vs[vs.length - 1] : "") + ".";
+  }
+
+  function checkRecog() {
+    const guess = chapW.value() + ":" + verseW.value(), ans = cur();
+    S.attempts++;
+    // a verse worded exactly like another one counts for either reference
+    const right = guess === ans || verses.get(guess) === verseText();
+    const a = refParts(ans), g = refParts(guess), name = bookTitle + " " + a[0] + ":" + a[1];
+    if (right) {
+      const clean = S.attempts === 1 && !S.hadMistake;
+      if (clean) S.clean++; else { S.assist++; S.helped.push(ans); }
+      setMsg("Correct: " + name + "." + (clean ? "" : " (after " + S.attempts + " tries)"), "good");
+      setPhase("next");
+    } else {
+      const near = g[0] === a[0] ? "Right chapter, wrong verse." : "Wrong chapter.";
+      if (S.retry) {
+        S.hadMistake = true;
+        setMsg("Not " + guess + ". " + near + " Try again.", "bad");
+      } else {
+        S.wrong.push(ans);
+        setMsg("It's " + name + ". You chose " + guess + " (" + near.toLowerCase().slice(0, -1) + "). Saved for practice.", "bad");
+        setPhase("next");
+      }
+    }
+    updateProgress();
   }
 
   // ---------- tester mode
@@ -1459,6 +1666,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   function setMsg(text, cls) { $("msg").textContent = text; $("msg").className = cls || ""; }
 
   function check() {
+    if (S.recog) return checkRecog();
     const typed = $("answer").value;
     if (!typed.trim()) { setMsg("Type the verse first.", "bad"); $("answer").focus(); return; }
     S.attempts++;
@@ -1492,6 +1700,12 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
 
   function showVerse() {
     S.wrong.push(cur());
+    if (S.recog) {
+      const a = refParts(cur());
+      setMsg("It's " + bookTitle + " " + a[0] + ":" + a[1] + ". Saved for practice.", "");
+      setPhase("next"); updateProgress();
+      return;
+    }
     $("diff").textContent = verseText();
     showDiff("This verse is saved for practice at the end.");
     setMsg("Here is the verse.", "");
@@ -1571,7 +1785,13 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       updateProgress();
       return;
     }
-    if (S.phase === "ask") {
+    if (S.phase === "ask" && S.recog) {
+      const a = refParts(cur());
+      S.timeouts++;
+      S.wrong.push(cur());
+      setMsg("Time's up. It's " + bookTitle + " " + a[0] + ":" + a[1] + ". Saved for practice.", "bad");
+      setPhase("next");
+    } else if (S.phase === "ask") {
       const typed = $("answer").value;
       const key = keyFn();
       const ops = typed.trim() ? diffOps(tokens(verseText(), key), tokens(typed, key), key) : null;
@@ -1628,7 +1848,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     setMsg("", ""); $("diffWrap").hidden = true;
     showOnly("paused");
     const n = rest.length;
-    let info = (S.tester ? "The verse has been hidden. " : "The verse has been hidden and what you typed was cleared. ") + "The " + n + " verse" + (n === 1 ? "" : "s") +
+    $("recogText").textContent = "";
+    let info = (S.tester || S.recog ? "The verse has been hidden. " : "The verse has been hidden and what you typed was cleared. ") + "The " + n + " verse" + (n === 1 ? "" : "s") +
       " still to do " + (n === 1 ? "has" : "have") + " been shuffled again.";
     if (S.mode === "range") {
       info += " The clock is stopped with " + fmtTime(S.rangeLeft) + " left.";
@@ -1667,11 +1888,12 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("tLateBox").hidden = S.notReached.length === 0;   // only when the whole-range clock ran out
     // tester mode: just Correct and Incorrect (no hints or retries to count)
     $("tAssistBox").hidden = S.tester;
-    $("tCleanLab").textContent = S.tester ? "correct" : "right first try, no hints";
+    $("tCleanLab").textContent = S.tester ? "correct" : S.recog ? "right first try" : "right first try, no hints";
+    $("tAssistBox").querySelector("span").textContent = S.recog ? "right after a retry" : "right with retries or hints";
     $("tWrongLab").textContent = S.tester ? "incorrect" : "wrong or shown";
     const where = S.label.split(" · ")[0];
     const tested = S.queue.length - S.notReached.length;
-    let summary = tested + (tested === 1 ? " verse" : " verses") + " tested in " + where + "." + (S.tester ? " Marked by a tester." : "");
+    let summary = tested + (tested === 1 ? " verse" : " verses") + " tested in " + where + "." + (S.tester ? " Marked by a tester." : "") + (S.recog ? " Verse recognition." : "");
     if (S.mode === "range") {
       if (S.timeUp) { const k = S.notReached.length; summary += " Time ran out with " + k + " verse" + (k === 1 ? "" : "s") + " not reached."; }
       else summary += " Finished with " + fmtTime(S.timeLeftAtEnd || 0) + " to spare.";
@@ -1721,10 +1943,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const err = retryTimer.setting()[2];
     if (err) { retryTimer.msg.textContent = err; retryTimer.msg.className = "note err"; return; }
     const lst = retryList();
-    if (lst.length) begin(lst, "Retry \u00b7 " + lst.length + " verses" + (S.tester ? " \u00b7 tester" : ""), retryTimer, S.tester);
+    if (lst.length) begin(lst, "Retry \u00b7 " + lst.length + " verses" + (S.tester ? " \u00b7 tester" : "") +
+      (S.recog ? " \u00b7 recognition" : ""), retryTimer, S.tester, S.recog);
   });
   // same verses, new order, same timer settings as the run just finished
-  $("again").addEventListener("click", function () { begin(S.all, S.label, S.timer, S.tester); });
+  $("again").addEventListener("click", function () { begin(S.all, S.label, S.timer, S.tester, S.recog); });
 
   // ---------- settings page
   const STYLE_NOTES = {
@@ -1736,7 +1959,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   let settingsStyle = "normal";
 
   // page: "theme" or "text" (add more pages: a nav button, a pane, and an entry here)
-  const SETTINGS_PAGES = { theme: ["navTheme", "themePane"], text: ["navText", "textPane"] };
+  const SETTINGS_PAGES = { theme: ["navTheme", "themePane"], text: ["navText", "textPane"], fonts: ["navFonts", "fontsPane"] };
   function showSettings(page) {
     page = SETTINGS_PAGES[page] ? page : "theme";
     stopTick();
@@ -1749,11 +1972,58 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     });
     if (page === "theme") { const k = currentTheme(); renderStyle(k === "auto" ? "normal" : THEMES[k].style); }
     if (page === "text") renderBookList();
+    if (page === "fonts") renderFonts();
     window.scrollTo(0, 0);
   }
-  function showScreen(id) { ["setup", "session", "settings", "guide", "vlist"].forEach(function (x) { $(x).hidden = x !== id; }); }
+  function showScreen(id) { ["setup", "session", "settings", "guide"].forEach(function (x) { $(x).hidden = x !== id; }); }
   $("navTheme").addEventListener("click", function () { showSettings("theme"); });
   $("navText").addEventListener("click", function () { showSettings("text"); });
+  $("navFonts").addEventListener("click", function () { showSettings("fonts"); });
+
+  // ---------- fonts page
+  let fontSet = readFonts();
+  function saveFonts() {
+    try { localStorage.setItem(FONT_KEY, JSON.stringify(fontSet)); } catch (e) { /* applies for now, not remembered */ }
+    applyFonts(fontSet);
+    renderFonts();
+  }
+  function renderFonts() {
+    // load all nine so each choice can be shown in its own lettering
+    fontLink("font-all", FONTS.filter(function (f) { return f.q; }).map(function (f) { return "family=" + f.q; }).join("&"));
+    $("sizeRange").value = fontSet.size;
+    $("sizeRange").setAttribute("aria-valuetext", FONT_SIZES[fontSet.size][0]);
+    const stops = $("sizeStops");
+    stops.textContent = "";
+    FONT_SIZES.forEach(function (z, i) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = z[0];
+      b.setAttribute("aria-pressed", i === fontSet.size ? "true" : "false");
+      b.addEventListener("click", function () { fontSet.size = i; saveFonts(); });
+      stops.appendChild(b);
+    });
+    const grid = $("fontGrid");
+    grid.textContent = "";
+    FONTS.forEach(function (f) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "fontopt";
+      b.setAttribute("aria-pressed", f.key === fontSet.font ? "true" : "false");
+      const sample = document.createElement("span"); sample.className = "fs"; sample.textContent = "Aa  Grace";
+      sample.style.fontFamily = '"' + f.family + '", ' + (f.kind === "sans" ? SANS_STACK : "Georgia, serif");
+      const nm = document.createElement("span"); nm.className = "fn";
+      nm.textContent = f.name + (f.key === "classic" ? " (original)" : "") + (f.key === fontSet.font ? "  \u2713" : "");
+      b.appendChild(sample); b.appendChild(nm);
+      b.addEventListener("click", function () { fontSet.font = f.key; saveFonts(); });
+      grid.appendChild(b);
+    });
+    // preview: the first verse of your chosen book, or a sample line
+    const first = idx.chapters.length ? idx.chapters[0] + ":" + idx.verses[idx.chapters[0]][0] : null;
+    $("previewRef").textContent = first ? bookTitle + " " + first : "Sample 1:1";
+    $("previewText").textContent = first ? verses.get(first) : "Add a book in Settings \u2192 Text to preview its first verse here.";
+  }
+  $("sizeRange").addEventListener("input", function () {
+    const i = Number($("sizeRange").value);
+    if (i !== fontSet.size) { fontSet.size = i; saveFonts(); }
+  });
   $("toText").addEventListener("click", function () { showSettings("text"); });
 
   // a small preview of a theme, drawn in that theme's own colours
@@ -1845,6 +2115,13 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   document.addEventListener("keydown", function (e) {
     if (!S || $("session").hidden) return;
     if (e.key === "Escape") { pause(); return; }
+    if (e.key === "Enter" && S.recog && S.phase === "ask" && !$("card").hidden) {
+      const tag = e.target && e.target.tagName;
+      if (tag === "BUTTON" || tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
+      e.preventDefault();
+      check();
+      return;
+    }
     if (e.key === "Enter" && S.phase === "next" && !$("card").hidden) {
       const tag = e.target && e.target.tagName;
       if (tag === "BUTTON" || tag === "TEXTAREA" || tag === "INPUT") return;
@@ -1866,7 +2143,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       d: '<span class="demo-label">At the top of the main menu</span><div class="fk-row"><span class="fk">Guide</span><span class="fk">Settings</span><span class="fk menu">&larr; Main menu</span></div>' },
     { k: "Your text", t: "Add your Bible text",
       b: "<p>Go to <strong>Settings &rarr; Text</strong>. Type a <strong>book title</strong>, choose a <strong>PDF</strong> of the book (or a prepared text file), then press <strong>Add book</strong>. You can add as many books as you like.</p>" +
-         "<ul><li>From a PDF, the app reads the verses out for you, using the large chapter numbers and small verse numbers.</li><li>A text file needs one verse per line, starting with its chapter and verse: <code>C1V1 - ...</code>.</li><li>Your books stay on this device and are never uploaded.</li><li>You can rename or remove a book from the list on the same page.</li></ul>" +
+         "<ul><li>From a PDF, the app reads the verses out for you, using the chapter numbers (large numbers or \u201cChapter 3\u201d headings) and the small verse numbers.</li><li>A text file needs one verse per line, starting with its chapter and verse: <code>C1V1 - ...</code>.</li><li>Your books stay on this device and are never uploaded.</li><li>You can rename or remove a book from the list on the same page.</li></ul>" +
          '<p><button type="button" class="link" data-go="text">Open Settings &rarr; Text</button></p>',
       d: '<span class="demo-label">Settings &rarr; Text</span><span class="fk field">Romans</span><div class="fk-row"><span class="fk">Choose a PDF</span><span class="fk primary">Add book</span></div>' },
     { k: "Book and range", t: "Choose a book and a range",
@@ -1893,6 +2170,12 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       b: "<p>Press <strong>Pause</strong> (or Esc on a keyboard) at any time. To keep things fair, the verse is hidden, what you typed is cleared, and the verses still to come are shuffled again. The clock stops too.</p>" +
          "<p>Switching to another app or locking your phone pauses automatically. Press <strong>Resume</strong> to carry on.</p>",
       d: '<div class="fk-row"><span class="fk">Pause</span><span>&rarr;</span><span class="fk primary">Resume</span></div>' },
+    { k: "Recognition", t: "Name the chapter and verse",
+      b: "<p>Press <strong>Verse recognition</strong> instead of Start. Each verse is shown in full, and you find where it comes from.</p>" +
+         "<ul><li>Swipe the <strong>Chapter</strong> and <strong>Verse</strong> wheels, or tap a number, then press <strong>Check</strong>.</li>" +
+         "<li>The wheels only go as far as the book's last chapter and that chapter's last verse, worked out from your text.</li>" +
+         "<li>If you're wrong you'll see the right reference, and whether you had the right chapter. <strong>Show answer</strong> reveals it if you're stuck.</li></ul>",
+      d: '<div class="fk-row"><span class="fk field">Chapter 8</span><span class="fk field">Verse 28</span><span class="fk primary">Check</span></div>' },
     { k: "Testing with someone", t: "Test with another person",
       b: "<p>Press <strong>Start with a tester</strong> instead of Start. Each verse is shown on screen for someone else to follow while you say it aloud.</p>" +
          "<ul><li>They press <strong>Correct</strong> or <strong>Incorrect</strong>, and the next verse comes up straight away.</li><li><strong>Undo last</strong> fixes a mis-tap.</li><li>Incorrect verses go on the retry list. Timers and Pause work the same way.</li></ul>",
@@ -1902,7 +2185,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<ul><li><strong>Retry</strong> tests just the verses you missed. Tick <em>Also retry verses I got right with help</em> to include those too.</li><li><strong>Same range, new order</strong> runs the whole range again.</li><li><strong>Choose another range</strong> goes back to the main menu.</li></ul>",
       d: '<div class="tally"><div class="g"><b>5</b><span>right first try</span></div><div><b>1</b><span>with help</span></div><div class="b"><b>1</b><span>wrong</span></div></div>' },
     { k: "Themes", t: "Make it yours",
-      b: "<p>In <strong>Settings &rarr; Theme</strong>, choose a colour style: <strong>Normal</strong> (Automatic, Light, Dark, Cool or Warm paper), <strong>High contrast</strong>, or <strong>Colourful</strong> pastels.</p>" +
+      b: "<p>In <strong>Settings &rarr; Fonts</strong>, slide the text size from Small to Largest and pick from nine easy-to-read fonts.</p>" +
+         "<p>In <strong>Settings &rarr; Theme</strong>, choose a colour style: <strong>Normal</strong> (Automatic, Light, Dark, Cool or Warm paper), <strong>High contrast</strong>, or <strong>Colourful</strong> pastels.</p>" +
          "<p>On iPhone, open the app in Safari and use <strong>Share &rarr; Add to Home Screen</strong>. It then opens full screen like an app and works offline.</p>" +
          '<p><button type="button" class="link" data-go="theme">Open Settings &rarr; Theme</button></p>' }
   ];
@@ -1964,7 +2248,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
 
   // test hook (harmless): lets an automated check read the current verse reference
   window.__sm = { state: function () { return S; }, books: function () { return books; }, guideStep: function () { return gStep; },
-    pending: function () { return pending; } };
+    pending: function () { return pending; }, pdf: function () { return lastPdf; } };
 })();
 </script>
 <script>
