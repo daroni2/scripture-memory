@@ -216,10 +216,9 @@ textarea#answer[readonly] { opacity: 0.8; }
   overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   min-height: 12rem; max-height: 70vh;   /* the script fits this to the screen */
 }
-.vlist-row { padding: 12px 16px; border-bottom: 1px solid var(--line); font-family: var(--font-display); font-size: 1.15rem; line-height: 1.6; overflow-wrap: anywhere; }
+.vlist-row { padding: 10px 16px; border-bottom: 1px solid var(--line); font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; line-height: 1.4; color: var(--accent); font-variant-numeric: tabular-nums; }
 .vlist-row:last-child { border-bottom: 0; }
-.vlist-ref { font-weight: 700; color: var(--accent); margin-right: 0.45em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-@media (max-width: 480px) { .vlist-row { padding: 10px 12px; } }
+@media (max-width: 480px) { .vlist-row { padding: 9px 14px; } }
 .list { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 @media (max-width: 480px) {
@@ -460,13 +459,13 @@ applyFonts(readFonts());
       <button id="startTester" type="button" disabled>Start with a tester</button>
       <!-- third way: see the verse, find its chapter and verse on two wheels -->
       <button id="startRecog" type="button" disabled>Verse recognition</button>
-      <!-- fourth way: no test, just every verse in the range listed on screen -->
+      <!-- fourth way: no test, just the references in the range listed on screen -->
       <button id="startList" type="button" disabled>Verse list</button>
       <span class="note" id="startNote">Add a book in Settings &rarr; Text to begin.</span>
     </div>
     <p class="note">Start with a tester: the verse is shown on screen for someone to follow while you say it aloud. They press Correct or Incorrect, and incorrect verses go on the retry list. Random order, timers and Pause still apply; the marking options don't.</p>
     <p class="note">Verse recognition: the verse is shown and you turn two wheels to its chapter and verse. The wheels only go as far as the book's last chapter and that chapter's last verse. Wrong answers go on the retry list.</p>
-    <p class="note">Verse list: every verse in the range is listed on screen to read through, shuffled if Random order is ticked. Nothing is tested.</p>
+    <p class="note">Verse list: the chapter and verse of every verse in the range is listed on screen (references only, not the words), shuffled if Random order is ticked. Nothing is tested.</p>
   </section>
 
   <!-- ======================= VERSE LIST ======================= -->
@@ -1444,9 +1443,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const frag = document.createDocumentFragment();
     order.forEach(function (ref) {
       const row = document.createElement("div"); row.className = "vlist-row";
-      const b = document.createElement("span"); b.className = "vlist-ref"; b.textContent = ref;
-      row.appendChild(b);
-      row.appendChild(document.createTextNode(verses.get(ref)));
+      row.textContent = ref;                 // the chapter and verse only, not the verse's words
       frag.appendChild(row);
     });
     box.appendChild(frag);
@@ -2254,8 +2251,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<li>The wheels only go as far as the book's last chapter and that chapter's last verse, worked out from your text.</li>" +
          "<li>If you're wrong you'll see the right reference, and whether you had the right chapter. <strong>Show answer</strong> reveals it if you're stuck.</li></ul>",
       d: '<div class="fk-row"><span class="fk field">Chapter 8</span><span class="fk field">Verse 28</span><span class="fk primary">Check</span></div>' },
-    { k: "Verse list", t: "Read through the verses",
-      b: "<p>Press <strong>Verse list</strong> to see every verse in your range listed on screen, with nothing to test. It's handy for reading through before a run.</p>" +
+    { k: "Verse list", t: "List the references",
+      b: "<p>Press <strong>Verse list</strong> to see the chapter and verse of every verse in your range listed on screen. Only the references are shown, not the words, and nothing is tested.</p>" +
          "<ul><li>The list follows <strong>Random order</strong>: ticked, the verses are shuffled; unticked, they're in Bible order.</li><li>Scroll inside the box to see them all. <strong>Main menu</strong> takes you back.</li></ul>",
       d: '<div class="fk-row"><span class="fk">Verse list</span></div>' },
     { k: "Testing with someone", t: "Test with another person",
