@@ -210,6 +210,16 @@ textarea#answer[readonly] { opacity: 0.8; }
 .tally span { font-size: 0.88rem; color: var(--muted); }
 .tally .g b { color: var(--good); }
 .tally .b b { color: var(--bad); }
+/* Verse list: every verse in the range, in a box that scrolls on its own */
+.vlist-box {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  min-height: 12rem; max-height: 70vh;   /* the script fits this to the screen */
+}
+.vlist-row { padding: 12px 16px; border-bottom: 1px solid var(--line); font-family: var(--font-display); font-size: 1.15rem; line-height: 1.6; overflow-wrap: anywhere; }
+.vlist-row:last-child { border-bottom: 0; }
+.vlist-ref { font-weight: 700; color: var(--accent); margin-right: 0.45em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 480px) { .vlist-row { padding: 10px 12px; } }
 .list { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 @media (max-width: 480px) {
@@ -450,10 +460,27 @@ applyFonts(readFonts());
       <button id="startTester" type="button" disabled>Start with a tester</button>
       <!-- third way: see the verse, find its chapter and verse on two wheels -->
       <button id="startRecog" type="button" disabled>Verse recognition</button>
+      <!-- fourth way: no test, just every verse in the range listed on screen -->
+      <button id="startList" type="button" disabled>Verse list</button>
       <span class="note" id="startNote">Add a book in Settings &rarr; Text to begin.</span>
     </div>
     <p class="note">Start with a tester: the verse is shown on screen for someone to follow while you say it aloud. They press Correct or Incorrect, and incorrect verses go on the retry list. Random order, timers and Pause still apply; the marking options don't.</p>
     <p class="note">Verse recognition: the verse is shown and you turn two wheels to its chapter and verse. The wheels only go as far as the book's last chapter and that chapter's last verse. Wrong answers go on the retry list.</p>
+    <p class="note">Verse list: every verse in the range is listed on screen to read through, shuffled if Random order is ticked. Nothing is tested.</p>
+  </section>
+
+  <!-- ======================= VERSE LIST ======================= -->
+  <section id="vlist" class="stack" hidden>
+    <div class="bar">
+      <div class="bar-top">
+        <strong id="vlistLabel"></strong>
+        <div class="bar-right">
+          <button type="button" class="menu-btn" id="vlistMenu">&larr; Main menu</button>
+        </div>
+      </div>
+      <div class="prog-top"><span id="vlistCount"></span><span id="vlistOrder"></span></div>
+    </div>
+    <div class="vlist-box" id="vlistBox" tabindex="0" aria-label="Verses"></div>
   </section>
 
   <!-- ======================= SETTINGS ======================= -->
@@ -599,7 +626,7 @@ applyFonts(readFonts());
         <button class="good" id="correct" type="button" hidden>Correct</button>
         <button class="bad" id="incorrect" type="button" hidden>Incorrect</button>
         <button id="undo" type="button" hidden>Undo last</button>
-        <!-- Pause hides the verse, clears your typing and reshuffles what's left (Esc also pauses) -->
+        <!-- Pause hides the verse, clears your typing and, in random order, reshuffles what's left (Esc also pauses) -->
         <button id="pause" type="button" class="pause">Pause</button>
       </div>
       <p id="msg" role="status"></p>
@@ -1115,6 +1142,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("start").disabled = !b;
     $("startTester").disabled = !b;
     $("startRecog").disabled = !b;
+    $("startList").disabled = !b;
     $("startNote").textContent = b ? "" : "Add a book in Settings \u2192 Text to begin.";
     // if the range doesn't fit this book, start it at the first chapter
     if (b && readRange().error) {
@@ -1395,6 +1423,54 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   $("start").addEventListener("click", function () { startRun(false); });
   $("startTester").addEventListener("click", function () { startRun(true); });
   $("startRecog").addEventListener("click", function () { startRun(false, true); });
+  $("startList").addEventListener("click", showVerseList);
+
+  // ---------- verse list: the range's verses on screen, nothing tested
+  function showVerseList() {
+    const r = readRange();
+    if (r.error) { updateRangeMsg(); return; }
+    const list = buildRange(idx, r.c1, r.v1, r.c2, r.v2);
+    const have = list.filter(function (x) { return verses.has(x); });
+    if (!have.length) { $("rangeMsg").textContent = "None of these verses are in the loaded file."; $("rangeMsg").className = "err"; return; }
+    const random = $("optShuffle").checked;
+    const order = random ? shuffle(have) : have;
+    const skipped = list.length - have.length;
+    $("vlistLabel").textContent = bookTitle + " " + r.c1 + ":" + r.v1 + "\u2013" + r.c2 + ":" + r.v2;
+    $("vlistCount").textContent = have.length + (have.length === 1 ? " verse" : " verses") +
+      (skipped ? " (" + skipped + " missing from file)" : "");
+    $("vlistOrder").textContent = random ? "Random order" : "Bible order";
+    const box = $("vlistBox");
+    box.textContent = "";
+    const frag = document.createDocumentFragment();
+    order.forEach(function (ref) {
+      const row = document.createElement("div"); row.className = "vlist-row";
+      const b = document.createElement("span"); b.className = "vlist-ref"; b.textContent = ref;
+      row.appendChild(b);
+      row.appendChild(document.createTextNode(verses.get(ref)));
+      frag.appendChild(row);
+    });
+    box.appendChild(frag);
+    stopTick();
+    if (S) S.deadline = null;
+    showScreen("vlist");
+    window.scrollTo(0, 0);
+    box.scrollTop = 0;
+    fitVerseList();
+  }
+  // The box takes the rest of the screen below the bar, so the list scrolls inside it
+  // while the bar and Main menu button stay put. Redone when the phone turns or the
+  // text size changes the bar's height.
+  function fitVerseList() {
+    if ($("vlist").hidden) return;
+    const box = $("vlistBox");
+    const viewH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const bottom = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+    const room = viewH - box.getBoundingClientRect().top - Math.max(bottom, 16);
+    box.style.maxHeight = Math.max(192, Math.floor(room)) + "px";
+  }
+  window.addEventListener("resize", fitVerseList);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", fitVerseList);
+  $("vlistMenu").addEventListener("click", showSetup);
 
   // Start a run over list. timer = whose settings apply (main for a new range, retry for retries).
   function begin(list, label, timer, tester, recog) {
@@ -1403,6 +1479,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const mode = ts[2] ? null : ts[0];
     S = {
       queue: $("optShuffle").checked ? shuffle(list) : list.slice(), i: 0, label: label, all: list.slice(),
+      random: $("optShuffle").checked,   // Pause reshuffles only in random order
       clean: 0, assist: 0, wrong: [], helped: [], notReached: [],
       attempts: 0, hints: 0, hadMistake: false, phase: "ask", retry: $("optRetry").checked,
       flagged: new Set(),        // paused on after a hint or mistake: can't come back as "clean"
@@ -1822,8 +1899,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   }
 
   // ---------- pause / resume
-  // Pausing hides the verse, clears your typing, stops the clock and reshuffles every
-  // verse not yet done, so a pause can't be used to look ahead.
+  // Pausing hides the verse, clears your typing and stops the clock. In random order the
+  // verses not yet done are reshuffled too, so a pause can't be used to look ahead; in
+  // Bible order they stay in order.
   function pause() {
     if (!S || S.paused || S.timeUp || $("card").hidden) return;
     if (S.deadline !== null) {
@@ -1839,7 +1917,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     } else {
       start = S.i + 1;                                      // this verse is already marked
     }
-    const rest = shuffle(S.queue.slice(start));             // reshuffled even in Bible-order mode
+    const rest = S.random ? shuffle(S.queue.slice(start)) : S.queue.slice(start);   // Bible order stays in order
     S.queue = S.queue.slice(0, start).concat(rest);
     S.i = start;
     S.paused = true;
@@ -1850,7 +1928,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const n = rest.length;
     $("recogText").textContent = "";
     let info = (S.tester || S.recog ? "The verse has been hidden. " : "The verse has been hidden and what you typed was cleared. ") + "The " + n + " verse" + (n === 1 ? "" : "s") +
-      " still to do " + (n === 1 ? "has" : "have") + " been shuffled again.";
+      " still to do " + (S.random ? (n === 1 ? "has" : "have") + " been shuffled again." : (n === 1 ? "stays" : "stay") + " in Bible order.");
     if (S.mode === "range") {
       info += " The clock is stopped with " + fmtTime(S.rangeLeft) + " left.";
       setClock("Paused · " + fmtTime(S.rangeLeft), "frozen");
@@ -1975,7 +2053,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (page === "fonts") renderFonts();
     window.scrollTo(0, 0);
   }
-  function showScreen(id) { ["setup", "session", "settings", "guide"].forEach(function (x) { $(x).hidden = x !== id; }); }
+  function showScreen(id) { ["setup", "session", "settings", "guide", "vlist"].forEach(function (x) { $(x).hidden = x !== id; }); }
   $("navTheme").addEventListener("click", function () { showSettings("theme"); });
   $("navText").addEventListener("click", function () { showSettings("text"); });
   $("navFonts").addEventListener("click", function () { showSettings("fonts"); });
@@ -2167,7 +2245,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<p>The clock stops while you read each result. Retries have their own timer on the results screen.</p>",
       d: '<div class="fk-row"><span class="sw-word">Whole range</span><span class="switch" aria-checked="true"><span class="knob"></span></span><span class="sw-word chosen">Each verse</span></div><span class="clock">This verse 0:45</span>' },
     { k: "Pause", t: "Pause when you need to",
-      b: "<p>Press <strong>Pause</strong> (or Esc on a keyboard) at any time. To keep things fair, the verse is hidden, what you typed is cleared, and the verses still to come are shuffled again. The clock stops too.</p>" +
+      b: "<p>Press <strong>Pause</strong> (or Esc on a keyboard) at any time. To keep things fair, the verse is hidden and what you typed is cleared. In random order the verses still to come are shuffled again; in Bible order they stay in order. The clock stops too.</p>" +
          "<p>Switching to another app or locking your phone pauses automatically. Press <strong>Resume</strong> to carry on.</p>",
       d: '<div class="fk-row"><span class="fk">Pause</span><span>&rarr;</span><span class="fk primary">Resume</span></div>' },
     { k: "Recognition", t: "Name the chapter and verse",
@@ -2176,6 +2254,10 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<li>The wheels only go as far as the book's last chapter and that chapter's last verse, worked out from your text.</li>" +
          "<li>If you're wrong you'll see the right reference, and whether you had the right chapter. <strong>Show answer</strong> reveals it if you're stuck.</li></ul>",
       d: '<div class="fk-row"><span class="fk field">Chapter 8</span><span class="fk field">Verse 28</span><span class="fk primary">Check</span></div>' },
+    { k: "Verse list", t: "Read through the verses",
+      b: "<p>Press <strong>Verse list</strong> to see every verse in your range listed on screen, with nothing to test. It's handy for reading through before a run.</p>" +
+         "<ul><li>The list follows <strong>Random order</strong>: ticked, the verses are shuffled; unticked, they're in Bible order.</li><li>Scroll inside the box to see them all. <strong>Main menu</strong> takes you back.</li></ul>",
+      d: '<div class="fk-row"><span class="fk">Verse list</span></div>' },
     { k: "Testing with someone", t: "Test with another person",
       b: "<p>Press <strong>Start with a tester</strong> instead of Start. Each verse is shown on screen for someone else to follow while you say it aloud.</p>" +
          "<ul><li>They press <strong>Correct</strong> or <strong>Incorrect</strong>, and the next verse comes up straight away.</li><li><strong>Undo last</strong> fixes a mis-tap.</li><li>Incorrect verses go on the retry list. Timers and Pause work the same way.</li></ul>",
