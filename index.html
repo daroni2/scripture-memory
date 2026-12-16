@@ -446,7 +446,7 @@ applyFonts(readFonts());
         </div>
         <div class="opt">
           <label class="check"><input type="checkbox" id="optRetry"><span>Let me retry after a mistake</span></label>
-          <p class="note indent">Stay on a verse until you get it right. Untick and the run moves on, saving the verse for practice.</p>
+          <p class="note indent">Stay on a verse until you get it right: after a mistake, read the comparison, then press Try again for a fresh start on the same verse. Untick and the run moves on, saving the verse for practice.</p>
         </div>
       </div>
       <p class="note tip"><strong>Speaking your answers:</strong> on iPhone, tap the microphone on the keyboard. On Windows press Win&nbsp;+&nbsp;H; on a Mac use Dictation (press Fn twice). When speaking, tick Ignore punctuation and Ignore capital letters.</p>
@@ -622,6 +622,8 @@ applyFonts(readFonts());
         <button id="ctxHint" type="button">Context hint</button>   <!-- next key word -->
         <button id="show" type="button">Show verse</button>
         <button class="primary" id="next" type="button" hidden>Next verse</button>
+        <!-- "Let me retry after a mistake": after reading the comparison, start the same verse afresh -->
+        <button class="primary" id="tryAgain" type="button" hidden>Try again</button>
         <button class="good" id="correct" type="button" hidden>Correct</button>
         <button class="bad" id="incorrect" type="button" hidden>Incorrect</button>
         <button id="undo" type="button" hidden>Undo last</button>
@@ -1519,7 +1521,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("correct").hidden = !tb; $("incorrect").hidden = !tb; $("undo").hidden = !tb;
     if (tb) {
       // tester mode: no answer box and no review step; marking moves straight on
-      ["check", "hint", "ctxHint", "show", "next"].forEach(function (id) { $(id).hidden = true; });
+      ["check", "hint", "ctxHint", "show", "next", "tryAgain"].forEach(function (id) { $(id).hidden = true; });
       $("undo").disabled = !S.history.length || S.timeUp;
       return;
     }
@@ -1532,11 +1534,28 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       if (S.mode === "range") S.rangeLeft = left;
       showTime(left, true);
     }
-    $("check").hidden = fin; $("hint").hidden = fin || S.recog; $("ctxHint").hidden = fin || S.recog; $("show").hidden = fin;
+    // "review": a mistake with "Let me retry" on. The comparison shows and the only way on is
+    // Try again (or Pause); the clock is stopped while you read it.
+    const rev = p === "review";
+    $("tryAgain").hidden = !rev;
+    if (rev && S.deadline !== null) {
+      const left = Math.max(0, (S.deadline - performance.now()) / 1000);
+      stopTick();
+      S.deadline = null;
+      S.reviewLeft = left;
+      if (S.mode === "range") S.rangeLeft = left;
+      showTime(left, true);
+    }
+    const busy = fin || rev;
+    $("check").hidden = busy; $("hint").hidden = busy || S.recog; $("ctxHint").hidden = busy || S.recog; $("show").hidden = busy;
     $("show").textContent = S.recog ? "Show answer" : "Show verse";
     chapW.setDisabled(fin); verseW.setDisabled(fin);
     $("next").hidden = !fin;
-    $("answer").readOnly = fin;
+    $("answer").readOnly = busy;
+    if (rev) {
+      $("answer").blur();                       // closes the phone keyboard so the comparison is visible
+      $("tryAgain").focus({ preventScroll: true });
+    }
     if (fin) {
       $("next").textContent = (S.timeUp && S.mode === "range") ? "See results"
         : (S.i === S.queue.length - 1 ? "Finish" : "Next verse");
@@ -1546,7 +1565,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   }
 
   function showQuestion() {
-    S.attempts = 0; S.hints = 0; S.ctxHints = 0;
+    S.attempts = 0; S.hints = 0; S.ctxHints = 0; S.reviewLeft = null;
     S.hadMistake = S.flagged.has(cur());
     const p = refParts(cur());
     $("ref").textContent = bookTitle + " " + p[0] + ":" + p[1];
@@ -1761,8 +1780,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       showDiff(DIFF_LEGEND);
       if (S.retry) {
         S.hadMistake = true;
-        setMsg(text, "bad");
-        $("answer").focus();
+        setMsg(text + " Read the comparison, then press Try again.", "bad");
+        setPhase("review");
       } else {
         S.wrong.push(cur());
         setMsg(text + " Moving on; this verse is saved for practice.", "bad");
@@ -1770,6 +1789,22 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       }
     }
     updateProgress();
+  }
+
+  // Try again: the same verse on a clean page. Your answer, the comparison and any hints are
+  // cleared so you aren't copying from them; the verse still can't count as right first try.
+  function tryAgain() {
+    if (!S || S.phase !== "review" || S.paused) return;
+    S.hints = 0; S.ctxHints = 0;                // hints start again from the first word
+    $("answer").value = "";
+    $("hintLine").textContent = ""; $("ctxLine").textContent = "";
+    setMsg("", ""); $("diffWrap").hidden = true;
+    setPhase("ask");
+    if (S.mode && S.reviewLeft != null && !S.timeUp) {
+      startTimer(S.reviewLeft);                 // the clock carries on from where it stopped
+    }
+    S.reviewLeft = null;
+    $("answer").focus({ preventScroll: true });
   }
 
   function showVerse() {
@@ -1908,7 +1943,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       if (S.mode === "range") S.rangeLeft = left;
     }
     let start;
-    if (S.phase === "ask") {
+    if (S.phase === "ask" || S.phase === "review") {      // not marked yet (review = after a mistake)
       if (S.hints || S.ctxHints || S.hadMistake) S.flagged.add(cur());   // this verse goes back in the pile, marked
       start = S.i;
     } else {
@@ -2173,6 +2208,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   $("ctxHint").addEventListener("click", contextHint);
   $("show").addEventListener("click", showVerse);
   $("next").addEventListener("click", next);
+  $("tryAgain").addEventListener("click", tryAgain);
   $("pause").addEventListener("click", pause);
   $("correct").addEventListener("click", function () { mark(true); });
   $("incorrect").addEventListener("click", function () { mark(false); });
@@ -2184,6 +2220,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       if (S && S.phase === "ask") check();
+      else if (S && S.phase === "review") tryAgain();
       else if (S && S.phase === "next") next();
     }
   });
@@ -2197,11 +2234,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       check();
       return;
     }
-    if (e.key === "Enter" && S.phase === "next" && !$("card").hidden) {
+    if (e.key === "Enter" && (S.phase === "next" || S.phase === "review") && !$("card").hidden) {
       const tag = e.target && e.target.tagName;
       if (tag === "BUTTON" || tag === "TEXTAREA" || tag === "INPUT") return;
       e.preventDefault();
-      next();
+      if (S.phase === "review") tryAgain(); else next();
     }
   });
   // Leaving the app mid-run (switching apps, locking the phone) pauses it, so the clock is fair.
@@ -2226,7 +2263,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<ul><li>Set <strong>From</strong> and <strong>To</strong> chapter and verse. The app checks them against your book and tells you how many verses are in the range.</li><li><strong>Use the whole of the From chapter</strong> fills in a full chapter for you.</li></ul>",
       d: '<span class="demo-label">Range</span><div class="fk-row"><strong>From</strong><span class="fk">1</span>:<span class="fk">1</span><strong>To</strong><span class="fk">1</span>:<span class="fk">7</span></div><span class="note">7 verses in this range.</span>' },
     { k: "Options", t: "Set your options",
-      b: "<ul><li><strong>Random order</strong> shuffles the verses. Untick it to go in Bible order.</li><li><strong>Ignore capital letters</strong> and <strong>Ignore punctuation</strong> make the marking more forgiving. Tick both when you speak your answers.</li><li><strong>Let me retry after a mistake</strong> keeps you on a verse until you get it right. Otherwise the run moves on and saves the verse for later.</li></ul>" +
+      b: "<ul><li><strong>Random order</strong> shuffles the verses. Untick it to go in Bible order.</li><li><strong>Ignore capital letters</strong> and <strong>Ignore punctuation</strong> make the marking more forgiving. Tick both when you speak your answers.</li><li><strong>Let me retry after a mistake</strong> keeps you on a verse until you get it right. After a mistake you see the comparison; <strong>Try again</strong> then clears it away for a fresh attempt at the same verse. Otherwise the run moves on and saves the verse for later.</li></ul>" +
          "<p>Your options are remembered for next time.</p>" },
     { k: "Answering", t: "Type or speak each verse",
       b: "<p>Press <strong>Start</strong>. You'll see a reference, like <em>1:3</em>. Type the verse, or tap the microphone on your keyboard and say it. Then press <strong>Check</strong> or Return.</p>" +
