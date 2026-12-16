@@ -155,13 +155,22 @@ input[type="number"]:disabled { opacity: 0.5; }
 .switchrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .sw-word { border: 0; background: none; padding: 6px 4px; min-height: 40px; font-weight: 400; }
 .sw-word.chosen { color: var(--accent); font-weight: 700; }
-.switch { position: relative; width: 54px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 15px; background: var(--accent); flex: none; }
+/* slide switch: the track changes colour with the position — accent when on, grey when off */
+.switch { position: relative; width: 54px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 15px;
+  background: var(--line); flex: none; transition: background 0.15s ease; }
+.switch[aria-checked="true"] { background: var(--accent); }
 .switch .knob { position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--knob); transition: transform 0.15s ease; }
 .switch[aria-checked="true"] .knob { transform: translateX(24px); }
-.switch:disabled { background: var(--line); opacity: 1; }
+.switch:disabled { background: var(--line); opacity: 0.6; }
 .timefields { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .startrow { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .startrow .primary { min-width: 9rem; }
+/* mode drop-down spans the full width so the longest option fits easily */
+.startrow select { flex: 1 1 100%; width: 100%; max-width: none; }
+/* practice/test and casual/ranked toggles under the mode drop-down */
+.modetoggles { display: flex; flex-direction: column; gap: 10px; }
+.mtog { display: flex; align-items: center; gap: 10px; }
+.mtog .mtog-label { font-weight: 700; font-family: var(--font-display); font-size: 1.05rem; min-width: 0; }
 
 /* run screen */
 .bar {
@@ -308,6 +317,29 @@ input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
 .dot[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 700; }
 .guide-nav { display: flex; justify-content: space-between; gap: 10px; }
 .guide-nav button { min-width: 7rem; }
+
+/* analytics page */
+.anasel { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: flex-end; }
+.anasel > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.anasel select { min-width: 10rem; }
+.chartcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 10px; }
+.chart-grid { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; }
+.chart-ytitle { grid-column: 1; grid-row: 1; writing-mode: vertical-rl; transform: rotate(180deg);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--muted); font-size: 0.9rem; padding-right: 2px; }
+.chart-yaxis { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; justify-content: space-between;
+  text-align: right; font-size: 0.75rem; color: var(--muted); padding-right: 4px; font-variant-numeric: tabular-nums; }
+.chart-plot { grid-column: 3; grid-row: 1; position: relative; height: 260px;
+  border-left: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line);
+  display: flex; align-items: flex-end; gap: 4px; padding: 0 5px; }
+.chart-plot .gridline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); pointer-events: none; }
+.chart-plot .bar { flex: 1 1 0; min-width: 2px; background: var(--accent); border-radius: 2px 2px 0 0; }
+.chart-xaxis { grid-column: 3; grid-row: 2; display: flex; gap: 4px; padding: 3px 5px 0; }
+.chart-xaxis span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 0.65rem; color: var(--muted);
+  font-variant-numeric: tabular-nums; overflow: hidden; }
+.chart-xaxis.dense { padding-bottom: 2.4em; }
+.chart-xaxis.dense span { transform: rotate(-55deg); white-space: nowrap; }
+.chart-xtitle { text-align: center; font-weight: 700; color: var(--muted); font-size: 0.9rem; margin: 4px 0 0; }
+.delerow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 </style>
 <script>
 // Colour themes (Settings -> Theme). Applied as early as possible so the page opens in your theme.
@@ -453,19 +485,31 @@ applyFonts(readFonts());
       <p class="note">Keyboard suggestions and autocorrect are on in the answer box. Glance over your answer before checking, in case autocorrect has swapped a word.</p>
     </section>
 
+    <!-- mode menu: choose how to run the range, then press Start -->
     <div class="startrow">
+      <select id="modeSel" aria-label="Starting mode">
+        <option value="type" selected>Type/Voice</option>
+        <option value="tester">Testing with a person</option>
+        <option value="recog">Verse Recognition</option>
+        <option value="list">Verse List</option>
+      </select>
+      <!-- practice or test; casual or ranked (ranked arrives later and does nothing yet) -->
+      <div class="modetoggles">
+        <div class="mtog">
+          <button type="button" class="switch" role="switch" id="testModeSwitch" aria-label="Test Mode" aria-checked="false"><span class="knob"></span></button>
+          <span class="mtog-label" id="testModeLabel">Practice Mode</span>
+        </div>
+        <div class="mtog">
+          <button type="button" class="switch" role="switch" id="rankedSwitch" aria-label="Ranked" aria-checked="false"><span class="knob"></span></button>
+          <span class="mtog-label" id="rankedLabel">Casual</span>
+        </div>
+      </div>
       <button class="primary" id="start" type="button" disabled>Start</button>
-      <!-- second way to run the same range: another person marks each verse -->
-      <button id="startTester" type="button" disabled>Start with a tester</button>
-      <!-- third way: see the verse, find its chapter and verse on two wheels -->
-      <button id="startRecog" type="button" disabled>Verse recognition</button>
-      <!-- fourth way: no test, just the references in the range listed on screen -->
-      <button id="startList" type="button" disabled>Verse list</button>
       <span class="note" id="startNote">Add a book in Settings &rarr; Text to begin.</span>
     </div>
-    <p class="note">Start with a tester: the verse is shown on screen for someone to follow while you say it aloud. They press Correct or Incorrect, and incorrect verses go on the retry list. Random order, timers and Pause still apply; the marking options don't.</p>
-    <p class="note">Verse recognition: the verse is shown and you turn two wheels to its chapter and verse. The wheels only go as far as the book's last chapter and that chapter's last verse. Wrong answers go on the retry list.</p>
-    <p class="note">Verse list: the chapter and verse of every verse in the range is listed on screen (references only, not the words), shuffled if Random order is ticked. Nothing is tested.</p>
+    <p class="note err" id="testMinNote" hidden></p>
+    <p class="note" id="modeNote"></p>
+    <p class="note" id="testModeNote"></p>
   </section>
 
   <!-- ======================= VERSE LIST ======================= -->
@@ -491,6 +535,8 @@ applyFonts(readFonts());
         <button type="button" class="nav-btn" id="navTheme" aria-current="page">Theme</button>
         <button type="button" class="nav-btn" id="navText">Text</button>
         <button type="button" class="nav-btn" id="navFonts">Fonts</button>
+        <button type="button" class="nav-btn" id="navAnalytics">Analytics</button>
+        <button type="button" class="nav-btn" id="navAdmin">Admin</button>
         <!-- more settings pages: add a button here and a pane below -->
       </nav>
       <div class="pane" id="themePane">
@@ -527,6 +573,56 @@ applyFonts(readFonts());
         <section class="block">
           <h2>Your books</h2>
           <div class="booklist" id="bookList"></div>
+        </section>
+      </div>
+      <!-- ======================= ANALYTICS (from Test Mode statistics saved on this device) ======================= -->
+      <div class="pane" id="analyticsPane" hidden>
+        <h1>Analytics</h1>
+        <p class="lede">The percentage of verses you got right in Test Mode, for each verse of a chapter.</p>
+        <section class="block">
+          <div class="anasel">
+            <div>
+              <label for="anaBook">Book</label>
+              <select id="anaBook"></select>
+            </div>
+            <div>
+              <label for="anaChapter">Chapter</label>
+              <select id="anaChapter"></select>
+            </div>
+          </div>
+        </section>
+        <section class="block">
+          <div class="chartcard">
+            <div class="chart-grid">
+              <div class="chart-ytitle">Correct (%)</div>
+              <div class="chart-yaxis" id="anaYAxis"></div>
+              <div class="chart-plot" id="anaPlot"></div>
+              <div class="chart-xaxis" id="anaXAxis"></div>
+            </div>
+            <p class="chart-xtitle">Verse</p>
+          </div>
+          <p class="note" id="anaNote"></p>
+          <div class="btns"><button type="button" class="link" id="anaReset" hidden>Reset analytics stats</button></div>
+        </section>
+        <section class="block">
+          <div class="delerow">
+            <button type="button" class="switch" role="switch" id="delSwitch" aria-label="Delete my stats" aria-checked="false"><span class="knob"></span></button>
+            <span class="field-col" id="delStatsLabel">Delete my stats</span>
+          </div>
+          <div>
+            <button type="button" class="menu-btn" id="delConfirm" disabled>Confirm delete</button>
+          </div>
+        </section>
+      </div>
+      <div class="pane" id="adminPane" hidden>
+        <h1>Admin</h1>
+        <p class="lede">Tools for building and testing the app. These settings are remembered on this device.</p>
+        <section class="block">
+          <div class="delerow">
+            <button type="button" class="switch" role="switch" id="protoSwitch" aria-label="Prototyping" aria-checked="false"><span class="knob"></span></button>
+            <span class="field-col" id="protoLabel">Prototyping</span>
+          </div>
+          <p class="note" id="protoNote"></p>
         </section>
       </div>
       <div class="pane" id="fontsPane" hidden>
@@ -650,7 +746,7 @@ applyFonts(readFonts());
       </div>
       <div class="tally">
         <div class="g"><b id="tClean">0</b><span id="tCleanLab">right first try, no hints</span></div>
-        <div id="tAssistBox"><b id="tAssist">0</b><span>right with retries or hints</span></div>
+        <div id="tAssistBox"><b id="tAssist">0</b><span id="tAssistLab">right with retries or hints</span></div>
         <div class="b"><b id="tWrong">0</b><span id="tWrongLab">wrong or shown</span></div>
         <div class="b" id="tLateBox" hidden><b id="tLate">0</b><span>not reached (time ran out)</span></div>
       </div>
@@ -668,7 +764,6 @@ applyFonts(readFonts());
       <div class="btns">
         <button class="primary" id="retry" type="button">Retry</button>
         <button id="again" type="button">Same range, new order</button>
-        <button id="newRange" type="button">Choose another range</button>
       </div>
     </div>
   </section>
@@ -1010,6 +1105,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   const BOOKS_KEY = "scripture-memory-books-v1";   // your books: [{ id, title, text }]
   const BOOK_SEL_KEY = "scripture-memory-book-v1"; // the book chosen on the front page
   const GUIDE_SEEN_KEY = "scripture-memory-guide-seen-v1";
+  const STATS_KEY = "scripture-memory-stats-v1";   // test-mode statistics: { bookId: { "C:V": [attempts, correct] } }
 
   let books = [];          // your books
   let bookId = null;       // the chosen book
@@ -1019,6 +1115,32 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   let S = null;            // state of the current run
   let tickId = null;       // pending clock update
   let mainTimer = null, retryTimer = null, restoring = false;
+
+  // ---------- test-mode statistics (saved on this device, like themes and books)
+  function loadStats() {
+    try { return JSON.parse(store.get(STATS_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  // one attempt of the verse on screen: attempts always +1, correct only counts a perfect answer
+  function recordStat(correct) {
+    if (!S || !S.test || !bookId) return;
+    const all = loadStats();
+    const b = all[bookId] || (all[bookId] = {});
+    const rec = b[cur()] || (b[cur()] = [0, 0]);
+    rec[0]++;
+    if (correct) rec[1]++;
+    store.set(STATS_KEY, JSON.stringify(all));
+  }
+  // take back a stat when the tester undoes a Correct / Incorrect tap
+  function unrecordStat(ref, correct) {
+    if (!S || !S.test || !bookId) return;
+    const all = loadStats();
+    const b = all[bookId];
+    if (!b || !b[ref]) return;
+    b[ref][0] = Math.max(0, b[ref][0] - 1);
+    if (correct) b[ref][1] = Math.max(0, b[ref][1] - 1);
+    if (!b[ref][0]) delete b[ref];
+    store.set(STATS_KEY, JSON.stringify(all));
+  }
 
   // ---------- one set of timer controls (used for the main timer and the retry timer)
   function makeTimer(host, prefix, title, help, onChange) {
@@ -1141,10 +1263,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     sel.disabled = !books.length;
     $("bookInfo").textContent = b ? describe(b.text) : "No books yet. Add one in Settings \u2192 Text.";
     $("start").disabled = !b;
-    $("startTester").disabled = !b;
-    $("startRecog").disabled = !b;
-    $("startList").disabled = !b;
+    $("modeSel").disabled = !b;
     $("startNote").textContent = b ? "" : "Add a book in Settings \u2192 Text to begin.";
+    if ($("analyticsPane") && !$("analyticsPane").hidden) renderAnalytics();   // keep the Analytics page up to date
     // if the range doesn't fit this book, start it at the first chapter
     if (b && readRange().error) {
       const c = idx.chapters[0], vs = idx.verses[c];
@@ -1369,6 +1490,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (ts[0] === "range" && !ts[2]) text += " Your timer allows about " + fmtTime(ts[1] / n) + " per verse.";
     el.textContent = text;
     el.className = "";
+    updateTestMinNote();
   }
   $("whole").addEventListener("click", function () {
     const c = num("c1");
@@ -1384,6 +1506,10 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const o = { main: mainTimer.get(), retry: retryTimer.get() };
     OPT_IDS.forEach(function (id) { o[id] = $(id).checked; });
     RANGE_IDS.forEach(function (id) { o[id] = $(id).value; });
+    o.modeSel = $("modeSel").value;
+    o.testMode = isTestMode();
+    o.ranked = $("rankedSwitch").getAttribute("aria-checked") === "true";
+    o.proto = isPrototyping();
     store.set(SET_KEY, JSON.stringify(o));
   }
   function loadSettings() {
@@ -1393,6 +1519,14 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     restoring = true;
     OPT_IDS.forEach(function (id) { if (typeof o[id] === "boolean") $(id).checked = o[id]; });
     RANGE_IDS.forEach(function (id) { if (o[id] != null && o[id] !== "") $(id).value = o[id]; });
+    if (o.modeSel && MODE_NOTES[o.modeSel]) $("modeSel").value = o.modeSel;
+    if (typeof o.testMode === "boolean") $("testModeSwitch").setAttribute("aria-checked", o.testMode ? "true" : "false");
+    if (typeof o.ranked === "boolean") $("rankedSwitch").setAttribute("aria-checked", o.ranked ? "true" : "false");
+    if (typeof o.proto === "boolean") $("protoSwitch").setAttribute("aria-checked", o.proto ? "true" : "false");
+    updateModeNote();
+    updateModeToggles();
+    updateProtoNote();
+    updateTestMinNote();
     mainTimer.set(o.main);
     retryTimer.set(o.retry);
     restoring = false;
@@ -1418,13 +1552,94 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const skipped = list.length - have.length;
     const label = bookTitle + " " + r.c1 + ":" + r.v1 + "–" + r.c2 + ":" + r.v2 + " · " + have.length + " verses" +
       (skipped ? " (" + skipped + " missing from file)" : "") + (tester ? " \u00b7 tester" : "") +
-      (recog ? " \u00b7 recognition" : "");
+      (recog ? " \u00b7 recognition" : "") + (isTestMode() ? " \u00b7 test" : "");
     begin(have, label, mainTimer, tester, recog);
   }
-  $("start").addEventListener("click", function () { startRun(false); });
-  $("startTester").addEventListener("click", function () { startRun(true); });
-  $("startRecog").addEventListener("click", function () { startRun(false, true); });
-  $("startList").addEventListener("click", showVerseList);
+  // the mode toggles: Practice or Test (statistics), and Casual or Ranked (ranked arrives later)
+  const TEST_MODE_NOTES = {
+    off: "Practice mode is used for practice and designed for many repetitions. Your statistics are not tracked.",
+    on: "Test mode is used to see if you really know your verses! Your statistics are tracked."
+  };
+  function isTestMode() { return $("testModeSwitch").getAttribute("aria-checked") === "true"; }
+  // Admin \u2192 Prototyping: while on, the Test Mode minimum-verse rule is lifted so
+  // small ranges can be tested without waiting for a ten-verse run
+  function isPrototyping() { return $("protoSwitch").getAttribute("aria-checked") === "true"; }
+  const TEST_MIN_VERSES = 10;
+  function testRangeTooSmall() {
+    // Test Mode needs at least TEST_MIN_VERSES verses in the range; Prototyping lifts the rule
+    if (!isTestMode() || isPrototyping()) return false;
+    const r = readRange();
+    if (r.error) return false;
+    return buildRange(idx, r.c1, r.v1, r.c2, r.v2).length < TEST_MIN_VERSES;
+  }
+  function updateTestMinNote() {
+    const el = $("testMinNote");
+    if (!el) return;
+    if (testRangeTooSmall()) {
+      el.textContent = "Test Mode needs at least " + TEST_MIN_VERSES + " verses in the range. Choose a bigger range, or turn off Test Mode.";
+      el.hidden = false;
+    } else {
+      el.textContent = "";
+      el.hidden = true;
+    }
+  }
+  const PROTO_NOTE = {
+    off: "Prototyping is off. Turn it on while building the app: Test Mode then works as usual on any range, without the minimum of " + TEST_MIN_VERSES + " verses.",
+    on: "Prototyping is on: the Test Mode minimum-verse rule is lifted, so small ranges can be tested. Everything else about Test Mode still applies."
+  };
+  function updateProtoNote() {
+    $("protoNote").textContent = PROTO_NOTE[isPrototyping() ? "on" : "off"];
+  }
+  $("protoSwitch").addEventListener("click", function () {
+    $("protoSwitch").setAttribute("aria-checked", isPrototyping() ? "false" : "true");
+    updateProtoNote();
+    updateTestMinNote();
+    saveSettings();
+  });
+  // back to Practice Mode and Casual, and remembered that way
+  function resetModeToggles() {
+    $("testModeSwitch").setAttribute("aria-checked", "false");
+    $("rankedSwitch").setAttribute("aria-checked", "false");
+    updateModeToggles(); updateTestMinNote(); saveSettings();
+  }
+  function updateModeToggles() {
+    const on = isTestMode();
+    $("testModeLabel").textContent = on ? "Test Mode" : "Practice Mode";
+    $("testModeNote").textContent = TEST_MODE_NOTES[on ? "on" : "off"];
+    $("rankedLabel").textContent = $("rankedSwitch").getAttribute("aria-checked") === "true" ? "Ranked" : "Casual";
+  }
+  $("testModeSwitch").addEventListener("click", function () {
+    $("testModeSwitch").setAttribute("aria-checked", isTestMode() ? "false" : "true");
+    updateModeToggles(); updateTestMinNote(); saveSettings();
+  });
+  $("rankedSwitch").addEventListener("click", function () {
+    const sw = $("rankedSwitch");
+    sw.setAttribute("aria-checked", sw.getAttribute("aria-checked") === "true" ? "false" : "true");
+    updateModeToggles(); saveSettings();
+  });
+
+  // the chosen starting mode and its explanation under the Start button
+  const MODE_NOTES = {
+    type: "",
+    tester: "Testing with a person: the verse is shown on screen for someone to follow while you say it aloud. They press Correct or Incorrect, and incorrect verses go on the retry list. Random order, timers and Pause still apply; the marking options don't.",
+    recog: "Verse Recognition: the verse is shown and you turn two wheels to its chapter and verse. The wheels only go as far as the book's last chapter and that chapter's last verse. Wrong answers go on the retry list.",
+    list: "Verse List: the chapter and verse of every verse in the range is listed on screen (references only, not the words), shuffled if Random order is ticked. Nothing is tested."
+  };
+  function updateModeNote() {
+    const el = $("modeNote"), text = MODE_NOTES[$("modeSel").value] || "";
+    el.textContent = text;
+    el.hidden = !text;
+  }
+  $("start").addEventListener("click", function () {
+    if (testRangeTooSmall()) { updateTestMinNote(); return; }   // Test Mode needs at least TEST_MIN_VERSES verses
+    const m = $("modeSel").value;
+    if (m === "tester") startRun(true);
+    else if (m === "recog") startRun(false, true);
+    else if (m === "list") showVerseList();
+    else startRun(false);
+  });
+  $("modeSel").addEventListener("change", function () { updateModeNote(); saveSettings(); });
+  updateModeNote();
 
   // ---------- verse list: the range's verses on screen, nothing tested
   function showVerseList() {
@@ -1476,11 +1691,14 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     stopTick();
     const ts = timer.setting();
     const mode = ts[2] ? null : ts[0];
+    const test = isTestMode();   // statistics are recorded in Test Mode, across every mode except Verse List
     S = {
       queue: $("optShuffle").checked ? shuffle(list) : list.slice(), i: 0, label: label, all: list.slice(),
       random: $("optShuffle").checked,   // Pause reshuffles only in random order
       clean: 0, assist: 0, wrong: [], helped: [], notReached: [],
-      attempts: 0, hints: 0, hadMistake: false, phase: "ask", retry: $("optRetry").checked,
+      attempts: 0, hints: 0, hadMistake: false, phase: "ask",
+      retry: $("optRetry").checked && !test,   // "retry after a mistake" doesn't apply in Test Mode
+      test: test,
       flagged: new Set(),        // paused on after a hint or mistake: can't come back as "clean"
       mode: mode,                // null, "range" or "verse"
       secs: ts[1],               // the time you set, in seconds
@@ -1497,7 +1715,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (S.recog) setWheels(refParts(list[0])[0], 1);
     showScreen("session");
     showOnly("card");
-    $("pause").hidden = false;
+    $("pause").hidden = S.test;   // Test Mode has no Pause button
     $("rangeLabel").textContent = label;
     setClock("", "");
     window.scrollTo(0, 0);
@@ -1547,7 +1765,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       showTime(left, true);
     }
     const busy = fin || rev;
-    $("check").hidden = busy; $("hint").hidden = busy || S.recog; $("ctxHint").hidden = busy || S.recog; $("show").hidden = busy;
+    // Test Mode removes the hints and "Show verse": only your own recall counts
+    const noAids = busy || S.recog || S.test;
+    $("check").hidden = busy; $("hint").hidden = noAids; $("ctxHint").hidden = noAids; $("show").hidden = noAids;
     $("show").textContent = S.recog ? "Show answer" : "Show verse";
     chapW.setDisabled(fin); verseW.setDisabled(fin);
     $("next").hidden = !fin;
@@ -1689,6 +1909,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       const clean = S.attempts === 1 && !S.hadMistake;
       if (clean) S.clean++; else { S.assist++; S.helped.push(ans); }
       setMsg("Correct: " + name + "." + (clean ? "" : " (after " + S.attempts + " tries)"), "good");
+      recordStat(right);
       setPhase("next");
     } else {
       const near = g[0] === a[0] ? "Right chapter, wrong verse." : "Wrong chapter.";
@@ -1698,6 +1919,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       } else {
         S.wrong.push(ans);
         setMsg("It's " + name + ". You chose " + guess + " (" + near.toLowerCase().slice(0, -1) + "). Saved for practice.", "bad");
+        recordStat(false);
         setPhase("next");
       }
     }
@@ -1721,6 +1943,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const ref = cur();
     S.history.push([S.i, ref, correct, false]);
     if (correct) S.clean++; else S.wrong.push(ref);   // incorrect goes on the retry list
+    recordStat(correct);   // the tester's verdict counts in Test Mode
     advance();
   }
   function advance() {
@@ -1737,6 +1960,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (h[2]) S.clean--;
     else S.wrong.splice(S.wrong.lastIndexOf(h[1]), 1);
     if (h[3]) S.timeouts--;
+    unrecordStat(h[1], h[2]);   // a mis-tap shouldn't change the statistics
     S.i = h[0];
     showQuestion();
     const p = refParts(h[1]);
@@ -1771,6 +1995,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       if (clean) S.clean++; else { S.assist++; S.helped.push(cur()); }
       setMsg(clean ? "Word perfect." : (S.attempts > 1 ? "Correct after " + S.attempts + " tries." : "Correct (hints used)."), "good");
       $("diffWrap").hidden = true;
+      recordStat(true);
       setPhase("next");
     } else {
       const miss = wrong.filter(function (o) { return o.t === "miss"; }).length;
@@ -1785,6 +2010,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       } else {
         S.wrong.push(cur());
         setMsg(text + " Moving on; this verse is saved for practice.", "bad");
+        recordStat(false);
         setPhase("next");
       }
     }
@@ -1899,6 +2125,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       S.timeouts++;
       S.wrong.push(cur());
       setMsg("Time's up. It's " + bookTitle + " " + a[0] + ":" + a[1] + ". Saved for practice.", "bad");
+      recordStat(false);   // this verse was on screen, so it counts as an incorrect attempt
       setPhase("next");
     } else if (S.phase === "ask") {
       const typed = $("answer").value;
@@ -1910,7 +2137,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
         if (clean) S.clean++; else { S.assist++; S.helped.push(cur()); }
         setMsg("Time's up, but what you typed is right.", "good");
         $("diffWrap").hidden = true;
+        recordStat(true);   // the timed-out verse was shown, so it counts (verses not reached don't)
       } else {
+        recordStat(false);
         S.timeouts++;
         S.wrong.push(cur());
         if (ops) {
@@ -1935,7 +2164,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   // verses not yet done are reshuffled too, so a pause can't be used to look ahead; in
   // Bible order they stay in order.
   function pause() {
-    if (!S || S.paused || S.timeUp || $("card").hidden) return;
+    if (!S || S.paused || S.timeUp || S.test || $("card").hidden) return;   // no Pause in Test Mode
     if (S.deadline !== null) {
       const left = Math.max(0, (S.deadline - performance.now()) / 1000);
       stopTick();
@@ -1999,8 +2228,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     // tester mode: just Correct and Incorrect (no hints or retries to count)
     $("tAssistBox").hidden = S.tester;
     $("tCleanLab").textContent = S.tester ? "correct" : S.recog ? "right first try" : "right first try, no hints";
-    $("tAssistBox").querySelector("span").textContent = S.recog ? "right after a retry" : "right with retries or hints";
+    $("tAssistLab").textContent = S.recog ? "right after a retry" : "right with retries or hints";
     $("tWrongLab").textContent = S.tester ? "incorrect" : "wrong or shown";
+    // Test Mode: two boxes only — Correct and Incorrect (no hints or help exist here)
+    $("tAssistBox").hidden = S.tester || S.test;
+    if (S.test) { $("tCleanLab").textContent = "Correct"; $("tWrongLab").textContent = "Incorrect"; }
     const where = S.label.split(" · ")[0];
     const tested = S.queue.length - S.notReached.length;
     let summary = tested + (tested === 1 ? " verse" : " verses") + " tested in " + where + "." + (S.tester ? " Marked by a tester." : "") + (S.recog ? " Verse recognition." : "");
@@ -2053,11 +2285,19 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const err = retryTimer.setting()[2];
     if (err) { retryTimer.msg.textContent = err; retryTimer.msg.className = "note err"; return; }
     const lst = retryList();
-    if (lst.length) begin(lst, "Retry \u00b7 " + lst.length + " verses" + (S.tester ? " \u00b7 tester" : "") +
+    if (!lst.length) return;
+    // retrying leaves Test Mode: the run becomes a Practice Mode run
+    if (S.test) resetModeToggles();
+    begin(lst, "Retry \u00b7 " + lst.length + " verses" + (S.tester ? " \u00b7 tester" : "") +
       (S.recog ? " \u00b7 recognition" : ""), retryTimer, S.tester, S.recog);
   });
-  // same verses, new order, same timer settings as the run just finished
-  $("again").addEventListener("click", function () { begin(S.all, S.label, S.timer, S.tester, S.recog); });
+  // same verses, new order, same timer settings as the run just finished;
+  // like Retry, this leaves Test Mode and runs as Practice Mode
+  $("again").addEventListener("click", function () {
+    if (S.test) resetModeToggles();
+    // a Test Mode run leaves "· test" on the label; the retry run is Practice Mode, so drop it
+    begin(S.all, S.label.split(" \u00b7 ").filter(function (p) { return p !== "test"; }).join(" \u00b7 "), S.timer, S.tester, S.recog);
+  });
 
   // ---------- settings page
   const STYLE_NOTES = {
@@ -2069,7 +2309,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   let settingsStyle = "normal";
 
   // page: "theme" or "text" (add more pages: a nav button, a pane, and an entry here)
-  const SETTINGS_PAGES = { theme: ["navTheme", "themePane"], text: ["navText", "textPane"], fonts: ["navFonts", "fontsPane"] };
+  const SETTINGS_PAGES = { theme: ["navTheme", "themePane"], text: ["navText", "textPane"], fonts: ["navFonts", "fontsPane"], analytics: ["navAnalytics", "analyticsPane"], admin: ["navAdmin", "adminPane"] };
   function showSettings(page) {
     page = SETTINGS_PAGES[page] ? page : "theme";
     stopTick();
@@ -2083,12 +2323,106 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (page === "theme") { const k = currentTheme(); renderStyle(k === "auto" ? "normal" : THEMES[k].style); }
     if (page === "text") renderBookList();
     if (page === "fonts") renderFonts();
+    if (page === "analytics") renderAnalytics();
     window.scrollTo(0, 0);
   }
   function showScreen(id) { ["setup", "session", "settings", "guide", "vlist"].forEach(function (x) { $(x).hidden = x !== id; }); }
   $("navTheme").addEventListener("click", function () { showSettings("theme"); });
   $("navText").addEventListener("click", function () { showSettings("text"); });
   $("navFonts").addEventListener("click", function () { showSettings("fonts"); });
+  $("navAnalytics").addEventListener("click", function () { showSettings("analytics"); });
+  $("navAdmin").addEventListener("click", function () { showSettings("admin"); });
+
+  // ---------- analytics page (the chart reads Test Mode statistics saved on this device)
+  // saved test-mode statistics for one book: { "C:V": [attempts, correct] }
+  function bookStats(bid) {
+    const all = loadStats();
+    return (bid && all[bid]) || {};
+  }
+  // correct % for a verse: correct / attempted, rounded; null when there are no attempts yet
+  function versePct(stats, ref) {
+    const r = stats[ref];
+    return r && r[0] ? Math.round(100 * r[1] / r[0]) : null;
+  }
+  function fillAnaChapters() {
+    const sel = $("anaChapter");
+    sel.textContent = "";
+    const b = books.find(function (x) { return x.id === $("anaBook").value; });
+    if (!b) return;
+    bookIndex(parseText(b.text)).chapters.forEach(function (c) {
+      const o = document.createElement("option"); o.value = c; o.textContent = "Chapter " + c; sel.appendChild(o);
+    });
+  }
+  function renderAnalytics() {
+    const bsel = $("anaBook"), csel = $("anaChapter");
+    const keep = bsel.value;
+    bsel.textContent = "";
+    books.forEach(function (b) {
+      const o = document.createElement("option"); o.value = b.id; o.textContent = b.title; bsel.appendChild(o);
+    });
+    bsel.disabled = !books.length;
+    csel.disabled = !books.length;
+    if (!books.length) {
+      const o = document.createElement("option"); o.value = ""; o.textContent = "No books yet"; csel.appendChild(o);
+      $("anaPlot").textContent = ""; $("anaXAxis").textContent = ""; $("anaYAxis").textContent = "";
+      $("anaNote").textContent = "No books yet. Add one in Settings \u2192 Text.";
+      $("anaReset").hidden = true;
+      return;
+    }
+    bsel.value = books.some(function (b) { return b.id === keep; }) ? keep : (bookId || books[0].id);
+    fillAnaChapters();
+    drawAnalytics();
+  }
+  function drawAnalytics() {
+    const b = books.find(function (x) { return x.id === $("anaBook").value; });
+    const plot = $("anaPlot"), xax = $("anaXAxis"), yax = $("anaYAxis");
+    plot.textContent = ""; xax.textContent = ""; yax.textContent = "";
+    if (!b) return;
+    const ix = bookIndex(parseText(b.text));
+    const c = Number($("anaChapter").value);
+    const vs = ix.verses[c] || [];
+    const stats = bookStats(b.id);
+    const nData = vs.filter(function (v) { return stats[c + ":" + v]; }).length;
+    $("anaReset").hidden = Object.keys(stats).length === 0;
+    // y axis: 0 to 100% with dashed grid lines every 25%
+    [100, 75, 50, 25, 0].forEach(function (p) {
+      const lab = document.createElement("span"); lab.textContent = p + "%"; yax.appendChild(lab);
+      if (p > 0) {
+        const gl = document.createElement("div"); gl.className = "gridline";
+        gl.style.top = (100 - p) + "%"; plot.appendChild(gl);
+      }
+    });
+    const many = vs.length > 16;   // narrow bars: rotate the verse numbers so they stay legible
+    xax.classList.toggle("dense", many);
+    vs.forEach(function (v) {
+      const p = versePct(stats, c + ":" + v);   // null when this verse hasn't been attempted yet
+      if (p > 0) {   // no bar for 0% or for verses with no statistics
+        const bar = document.createElement("div"); bar.className = "bar";
+        bar.style.height = Math.max(p, 1.5) + "%";
+        bar.title = b.title + " " + c + ":" + v + " \u2014 " + p + "% correct";
+        plot.appendChild(bar);
+      }
+      const t = document.createElement("span");
+      t.textContent = v;
+      if (many) t.title = "Verse " + v;
+      xax.appendChild(t);
+    });
+    $("anaNote").textContent = nData
+      ? "From " + nData + " of " + vs.length + " verse" + (vs.length === 1 ? "" : "s") + " attempted in Test Mode. Verses without statistics show no bar."
+      : "No statistics for chapter " + c + " yet \u2014 verses you haven't tested show no bars.";
+  }
+  $("anaReset").addEventListener("click", function () {
+    store.del(STATS_KEY);
+    drawAnalytics();
+  });
+  $("anaBook").addEventListener("change", function () { fillAnaChapters(); drawAnalytics(); });
+  $("anaChapter").addEventListener("change", drawAnalytics);
+  // "Delete my stats": the Confirm delete button is greyed out until the toggle is on
+  $("delSwitch").addEventListener("click", function () {
+    const on = $("delSwitch").getAttribute("aria-checked") !== "true";
+    $("delSwitch").setAttribute("aria-checked", on ? "true" : "false");
+    $("delConfirm").disabled = !on;
+  });
 
   // ---------- fonts page
   let fontSet = readFonts();
@@ -2200,8 +2534,14 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     updateRangeMsg();
     window.scrollTo(0, 0);
   }
-  $("menu").addEventListener("click", showSetup);
-  $("newRange").addEventListener("click", showSetup);
+  // leaving a run with Main menu: the toggles start over in Practice Mode and Casual,
+  // and a Test Mode verse left on screen counts as incorrect because it was shown
+  function exitToMenu() {
+    if (S && S.test && !$("session").hidden && !$("card").hidden && S.phase === "ask") recordStat(false);
+    resetModeToggles();
+    showSetup();
+  }
+  $("menu").addEventListener("click", exitToMenu);
 
   $("check").addEventListener("click", check);
   $("hint").addEventListener("click", hint);
@@ -2283,22 +2623,22 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<p>Switching to another app or locking your phone pauses automatically. Press <strong>Resume</strong> to carry on.</p>",
       d: '<div class="fk-row"><span class="fk">Pause</span><span>&rarr;</span><span class="fk primary">Resume</span></div>' },
     { k: "Recognition", t: "Name the chapter and verse",
-      b: "<p>Press <strong>Verse recognition</strong> instead of Start. Each verse is shown in full, and you find where it comes from.</p>" +
+      b: "<p>Choose <strong>Verse Recognition</strong> in the mode drop-down, then press <strong>Start</strong>. Each verse is shown in full, and you find where it comes from.</p>" +
          "<ul><li>Swipe the <strong>Chapter</strong> and <strong>Verse</strong> wheels, or tap a number, then press <strong>Check</strong>.</li>" +
          "<li>The wheels only go as far as the book's last chapter and that chapter's last verse, worked out from your text.</li>" +
          "<li>If you're wrong you'll see the right reference, and whether you had the right chapter. <strong>Show answer</strong> reveals it if you're stuck.</li></ul>",
-      d: '<div class="fk-row"><span class="fk field">Chapter 8</span><span class="fk field">Verse 28</span><span class="fk primary">Check</span></div>' },
+      d: '<div class="fk-row"><span class="fk field">Mode: Verse Recognition</span><span class="fk primary">Start</span></div><div class="fk-row"><span class="fk field">Chapter 8</span><span class="fk field">Verse 28</span><span class="fk primary">Check</span></div>' },
     { k: "Verse list", t: "List the references",
-      b: "<p>Press <strong>Verse list</strong> to see the chapter and verse of every verse in your range listed on screen. Only the references are shown, not the words, and nothing is tested.</p>" +
+      b: "<p>Choose <strong>Verse List</strong> in the mode drop-down and press <strong>Start</strong> to see the chapter and verse of every verse in your range listed on screen. Only the references are shown, not the words, and nothing is tested.</p>" +
          "<ul><li>The list follows <strong>Random order</strong>: ticked, the verses are shuffled; unticked, they're in Bible order.</li><li>Scroll inside the box to see them all. <strong>Main menu</strong> takes you back.</li></ul>",
-      d: '<div class="fk-row"><span class="fk">Verse list</span></div>' },
+      d: '<div class="fk-row"><span class="fk field">Mode: Verse List</span><span class="fk primary">Start</span></div>' },
     { k: "Testing with someone", t: "Test with another person",
-      b: "<p>Press <strong>Start with a tester</strong> instead of Start. Each verse is shown on screen for someone else to follow while you say it aloud.</p>" +
+      b: "<p>Choose <strong>Testing with a person</strong> in the mode drop-down and press <strong>Start</strong>. Each verse is shown on screen for someone else to follow while you say it aloud.</p>" +
          "<ul><li>They press <strong>Correct</strong> or <strong>Incorrect</strong>, and the next verse comes up straight away.</li><li><strong>Undo last</strong> fixes a mis-tap.</li><li>Incorrect verses go on the retry list. Timers and Pause work the same way.</li></ul>",
-      d: '<div class="fk-row"><span class="fk good">Correct</span><span class="fk bad">Incorrect</span><span class="fk">Undo last</span></div>' },
+      d: '<div class="fk-row"><span class="fk field">Mode: Testing with a person</span><span class="fk primary">Start</span></div><div class="fk-row"><span class="fk good">Correct</span><span class="fk bad">Incorrect</span><span class="fk">Undo last</span></div>' },
     { k: "Results", t: "Results and retries",
       b: "<p>At the end you'll see how many verses were right first try, right with help, and wrong, followed by a list of the verses to work on.</p>" +
-         "<ul><li><strong>Retry</strong> tests just the verses you missed. Tick <em>Also retry verses I got right with help</em> to include those too.</li><li><strong>Same range, new order</strong> runs the whole range again.</li><li><strong>Choose another range</strong> goes back to the main menu.</li></ul>",
+         "<ul><li><strong>Retry</strong> tests just the verses you missed. Tick <em>Also retry verses I got right with help</em> to include those too. Retrying leaves Test Mode and runs in Practice Mode.</li><li><strong>Same range, new order</strong> runs the whole range again.</li><li><strong>Main menu</strong> goes back to the main menu.</li></ul>",
       d: '<div class="tally"><div class="g"><b>5</b><span>right first try</span></div><div><b>1</b><span>with help</span></div><div class="b"><b>1</b><span>wrong</span></div></div>' },
     { k: "Themes", t: "Make it yours",
       b: "<p>In <strong>Settings &rarr; Fonts</strong>, slide the text size from Small to Largest and pick from nine easy-to-read fonts.</p>" +
@@ -2360,6 +2700,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   loadSettings();
   loadBooks();
   selectBook(bookId);
+  updateModeToggles();
+  updateProtoNote();
+  updateTestMinNote();
   $("newTip").hidden = !!store.get(GUIDE_SEEN_KEY);
 
   // test hook (harmless): lets an automated check read the current verse reference
