@@ -357,6 +357,11 @@ input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
 /* sits in the plot's grid column, so "Verse" is centred under the graph window itself */
 .chart-xtitle { grid-column: 3; grid-row: 2; text-align: center; font-weight: 700; color: var(--muted); font-size: 0.9rem; margin: 4px 0 0; }
 .delerow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* ranked results: the points earned, in big numbers */
+.rpoints { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 2px; }
+.rpoints b { font-family: var(--font-display); font-size: 3.2rem; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.rpoints span { font-size: 0.9rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 </style>
 <script>
 // Colour themes (Settings -> Theme). Applied as early as possible so the page opens in your theme.
@@ -510,7 +515,7 @@ applyFonts(readFonts());
         <option value="recog">Verse Recognition</option>
         <option value="list">Verse List</option>
       </select>
-      <!-- practice or test; casual or ranked (ranked arrives later and does nothing yet) -->
+      <!-- practice or test; casual or ranked (ranked scores Type/Voice runs in points) -->
       <div class="modetoggles">
         <div class="mtog">
           <button type="button" class="switch" role="switch" id="testModeSwitch" aria-label="Test Mode" aria-checked="false"><span class="knob"></span></button>
@@ -520,10 +525,12 @@ applyFonts(readFonts());
           <button type="button" class="switch" role="switch" id="rankedSwitch" aria-label="Ranked" aria-checked="false"><span class="knob"></span></button>
           <span class="mtog-label" id="rankedLabel">Casual</span>
         </div>
+        <p class="note" id="rankedNote" hidden style="flex-basis:100%"></p>
       </div>
       <button class="primary" id="start" type="button" disabled>Start</button>
       <span class="note" id="startNote">Add a book in Settings &rarr; Text to begin.</span>
     </div>
+    <p class="note err" id="rankMinNote" hidden></p>
     <p class="note err" id="testMinNote" hidden></p>
     <p class="note" id="modeNote"></p>
     <p class="note" id="testModeNote"></p>
@@ -688,6 +695,34 @@ applyFonts(readFonts());
         <button type="button" class="primary" id="guideNext">Next</button>
       </div>
       <div class="dots" id="guideDots" aria-label="Guide steps"></div>
+    </div>
+  </section>
+
+  <!-- ======================= RANKED RESULTS ======================= -->
+  <section id="rdone" class="stack" hidden>
+    <div class="bar">
+      <div class="bar-top">
+        <strong id="rLabel"></strong>
+        <div class="bar-right">
+          <button type="button" class="menu-btn" id="rMenu">&larr; Main menu</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Ranked run finished</h2>
+      <p class="note" id="rSub"></p>
+      <div class="rpoints">
+        <b id="rPoints">0</b>
+        <span id="rPointsLabel">points earned</span>
+      </div>
+      <div class="tally">
+        <div class="g"><b id="rCorrect">0</b><span>correct</span></div>
+        <div class="b"><b id="rIncorrect">0</b><span>incorrect</span></div>
+      </div>
+      <div class="list" id="rMissList"></div>
+      <div class="btns">
+        <button class="primary" id="rToMenu" type="button">Main menu</button>
+      </div>
     </div>
   </section>
 
@@ -1501,14 +1536,17 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   function timerSetting() { return mainTimer ? mainTimer.setting() : [null, 0, ""]; }
   function updateRangeMsg() {
     const r = readRange(), el = $("rangeMsg");
-    if (r.error) { el.textContent = r.error; el.className = "err"; return; }
-    const n = buildRange(idx, r.c1, r.v1, r.c2, r.v2).length;
-    let text = n + (n === 1 ? " verse" : " verses") + " in this range.";
-    const ts = timerSetting();
-    if (ts[0] === "range" && !ts[2]) text += " Your timer allows about " + fmtTime(ts[1] / n) + " per verse.";
-    el.textContent = text;
-    el.className = "";
+    if (r.error) { el.textContent = r.error; el.className = "err"; }
+    else {
+      const n = buildRange(idx, r.c1, r.v1, r.c2, r.v2).length;
+      let text = n + (n === 1 ? " verse" : " verses") + " in this range.";
+      const ts = timerSetting();
+      if (ts[0] === "range" && !ts[2]) text += " Your timer allows about " + fmtTime(ts[1] / n) + " per verse.";
+      el.textContent = text;
+      el.className = "";
+    }
     updateTestMinNote();
+    updateRankMinNote();   // both minimum-verse rules follow the range
   }
   $("whole").addEventListener("click", function () {
     const c = num("c1");
@@ -1526,7 +1564,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     RANGE_IDS.forEach(function (id) { o[id] = $(id).value; });
     o.modeSel = $("modeSel").value;
     o.testMode = isTestMode();
-    o.ranked = $("rankedSwitch").getAttribute("aria-checked") === "true";
+    o.ranked = isRanked();
     o.proto = isPrototyping();
     store.set(SET_KEY, JSON.stringify(o));
   }
@@ -1545,6 +1583,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     updateModeToggles();
     updateProtoNote();
     updateTestMinNote();
+    updateRankMinNote();
     mainTimer.set(o.main);
     retryTimer.set(o.retry);
     restoring = false;
@@ -1567,22 +1606,70 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (!have.length) { $("rangeMsg").textContent = "None of these verses are in the loaded file."; $("rangeMsg").className = "err"; return; }
     const err = timerSetting()[2];
     if (err) { mainTimer.msg.textContent = err; mainTimer.msg.className = "note err"; return; }
+    // Ranked: one pass through the range, no retries, and the result ends on its own screen
+    const ranked = !tester && !recog && isRanked();
+    const noRetry = ranked ? false : $("optRetry").checked;   // ranked runs never retry after a mistake
     const skipped = list.length - have.length;
     const label = bookTitle + " " + r.c1 + ":" + r.v1 + "–" + r.c2 + ":" + r.v2 + " · " + have.length + " verses" +
       (skipped ? " (" + skipped + " missing from file)" : "") + (tester ? " \u00b7 tester" : "") +
-      (recog ? " \u00b7 recognition" : "") + (isTestMode() ? " \u00b7 test" : "");
-    begin(have, label, mainTimer, tester, recog);
+      (recog ? " \u00b7 recognition" : "") + (isTestMode() ? " \u00b7 test" : "") + (ranked ? " \u00b7 ranked" : "");
+    begin(have, label, mainTimer, tester, recog, ranked, noRetry);
   }
-  // the mode toggles: Practice or Test (statistics), and Casual or Ranked (ranked arrives later)
+  // the mode toggles: Practice or Test (statistics), and Casual or Ranked (points)
   const TEST_MODE_NOTES = {
     off: "Practice mode is used for practice and designed for many repetitions. Your statistics are not tracked.",
     on: "Test mode is used to see if you really know your verses! Your statistics are tracked."
+  };
+  // Ranked: the points system. It only scores a Type/Voice run; in the other modes the toggle does nothing.
+  const RANKED_NOTES = {
+    off: "",
+    on: "Ranked mode scores your Type/Voice runs in points: 100 points per correct verse (200 in Test Mode), " +
+      "with penalties for hints and pauses, a bonus for a flawless run and time bonuses for fast timer settings. " +
+      "Ranked needs at least 10 verses in the range, runs once through with no retries, and does nothing in the other modes."
   };
   function isTestMode() { return $("testModeSwitch").getAttribute("aria-checked") === "true"; }
   // Admin \u2192 Prototyping: while on, the Test Mode minimum-verse rule is lifted so
   // small ranges can be tested without waiting for a ten-verse run
   function isPrototyping() { return $("protoSwitch").getAttribute("aria-checked") === "true"; }
   const TEST_MIN_VERSES = 10;
+
+  // ---------- ranked points (Type/Voice runs; ranked does nothing in the other modes)
+  function isRanked() { return $("rankedSwitch").getAttribute("aria-checked") === "true"; }
+  // the time bonus per correct verse: the set time divided by the verses in the range.
+  // Under 30 seconds a verse: +25. Over 30 up to 45 seconds: +10. Over 45 or no timer: none.
+  function timeBonus() {
+    const ts = mainTimer.setting();
+    if (!ts[0] || ts[2]) return 0;                     // no timer, or a bad setting
+    const r = readRange();
+    if (r.error) return 0;
+    const n = buildRange(idx, r.c1, r.v1, r.c2, r.v2).length;
+    if (!n) return 0;
+    const per = ts[1] / n;
+    if (per < 30) return 25;
+    if (per <= 45) return 10;
+    return 0;
+  }
+  function rankedStart() { return { points: 0, pauses: 0, bonus: 0, bonusPer: 0 }; }
+  function rankedPause() {
+    // Test Mode has no pause at all, so it never pays the pause penalty
+    if (!S || !S.ranked || S.test) return;
+    S.ranked.pauses++; S.ranked.points -= 50;          // a pause costs 50 points
+    updateProgress();
+  }
+  // a wrong verse in ranked: only the word penalty is deducted, rounded up.
+  // x = ceil(100 * (missing + wrong + extra words) / words in the verse), extra words included.
+  function rankedWrongPenalty(ops, totalWords) {
+    const bad = ops.filter(function (o) { return o.t !== "eq"; }).length;
+    return Math.ceil(100 * bad / Math.max(1, totalWords));
+  }
+  // the points for one resolved verse in a ranked run; returns the change to apply to the score
+  function rankedVersePoints(ops) {
+    if (!S.ranked) return 0;
+    const base = S.test ? 200 : 100;
+    if (!ops) return base + S.ranked.bonusPer;         // + base, plus the time bonus when earned
+    const total = tokens(verseText(), keyFn()).length;
+    return S.test ? -200 : -rankedWrongPenalty(ops, total);
+  }
   function testRangeTooSmall() {
     // Test Mode needs at least TEST_MIN_VERSES verses in the range; Prototyping lifts the rule
     if (!isTestMode() || isPrototyping()) return false;
@@ -1602,8 +1689,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     }
   }
   const PROTO_NOTE = {
-    off: "Prototyping is off. Turn it on while building the app: Test Mode then works as usual on any range, without the minimum of " + TEST_MIN_VERSES + " verses.",
-    on: "Prototyping is on: the Test Mode minimum-verse rule is lifted, so small ranges can be tested. Everything else about Test Mode still applies."
+    off: "Prototyping is off. Turn it on while building the app: the minimum of " + TEST_MIN_VERSES +
+      " verses is then lifted in both Test Mode and Ranked mode, so small ranges can be used.",
+    on: "Prototyping is on: the minimum-verse rule is lifted in both Test Mode and Ranked mode, so small ranges can be tested and scored. Everything else about those modes still applies."
   };
   function updateProtoNote() {
     $("protoNote").textContent = PROTO_NOTE[isPrototyping() ? "on" : "off"];
@@ -1612,6 +1700,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("protoSwitch").setAttribute("aria-checked", isPrototyping() ? "false" : "true");
     updateProtoNote();
     updateTestMinNote();
+    updateRankMinNote();
     saveSettings();
   });
   // back to Practice Mode and Casual, and remembered that way
@@ -1624,7 +1713,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const on = isTestMode();
     $("testModeLabel").textContent = on ? "Test Mode" : "Practice Mode";
     $("testModeNote").textContent = TEST_MODE_NOTES[on ? "on" : "off"];
-    $("rankedLabel").textContent = $("rankedSwitch").getAttribute("aria-checked") === "true" ? "Ranked" : "Casual";
+    const rk = isRanked();
+    $("rankedLabel").textContent = rk ? "Ranked" : "Casual";
+    $("rankedNote").textContent = RANKED_NOTES[rk ? "on" : "off"];
+    $("rankedNote").hidden = !rk;
+    updateRankMinNote();
   }
   $("testModeSwitch").addEventListener("click", function () {
     $("testModeSwitch").setAttribute("aria-checked", isTestMode() ? "false" : "true");
@@ -1633,7 +1726,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   $("rankedSwitch").addEventListener("click", function () {
     const sw = $("rankedSwitch");
     sw.setAttribute("aria-checked", sw.getAttribute("aria-checked") === "true" ? "false" : "true");
-    updateModeToggles(); saveSettings();
+    updateModeToggles(); updateRankMinNote(); saveSettings();
   });
 
   // the chosen starting mode and its explanation under the Start button
@@ -1649,6 +1742,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     el.hidden = !text;
   }
   $("start").addEventListener("click", function () {
+    if (isRanked() && rankRangeTooSmall()) { updateRankMinNote(); return; }   // Ranked needs at least 10 verses
     if (testRangeTooSmall()) { updateTestMinNote(); return; }   // Test Mode needs at least TEST_MIN_VERSES verses
     const m = $("modeSel").value;
     if (m === "tester") startRun(true);
@@ -1705,7 +1799,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   $("vlistMenu").addEventListener("click", showSetup);
 
   // Start a run over list. timer = whose settings apply (main for a new range, retry for retries).
-  function begin(list, label, timer, tester, recog) {
+  function begin(list, label, timer, tester, recog, ranked, noRetry) {
     stopTick();
     const ts = timer.setting();
     const mode = ts[2] ? null : ts[0];
@@ -1715,8 +1809,10 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       random: $("optShuffle").checked,   // Pause reshuffles only in random order
       clean: 0, assist: 0, wrong: [], helped: [], notReached: [],
       attempts: 0, hints: 0, hadMistake: false, phase: "ask",
-      retry: $("optRetry").checked && !test,   // "retry after a mistake" doesn't apply in Test Mode
+      retry: noRetry !== undefined ? noRetry : $("optRetry").checked && !test,   // ranked runs never retry
       test: test,
+      ranked: ranked ? rankedStart() : null,   // points for this ranked run, or null when not ranked
+      bonusPer: ranked ? timeBonus() : 0,      // time bonus earned per correct verse
       flagged: new Set(),        // paused on after a hint or mistake: can't come back as "clean"
       mode: mode,                // null, "range" or "verse"
       secs: ts[1],               // the time you set, in seconds
@@ -1747,6 +1843,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       : S.clean + " clean \u00b7 " + S.assist + " with help \u00b7 " + S.wrong.length + " wrong";
     if (S.notReached.length) t += " · " + S.notReached.length + " not reached";
     $("tallyText").textContent = t;
+    if (S.ranked) t += " · " + S.ranked.points + " points";   // the running score on the progress bar
     $("fill").style.width = (100 * Math.min(S.i, n) / n) + "%";
   }
 
@@ -1783,9 +1880,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       showTime(left, true);
     }
     const busy = fin || rev;
-    // Test Mode removes the hints and "Show verse": only your own recall counts
-    const noAids = busy || S.recog || S.test;
-    $("check").hidden = busy; $("hint").hidden = noAids; $("ctxHint").hidden = noAids; $("show").hidden = noAids;
+    // Test Mode removes the hints and "Show verse": only your own recall counts.
+    // Ranked also removes them, and "Show verse" is gone entirely in ranked mode.
+    const noAids = busy || S.recog || S.test || S.ranked;
+    $("check").hidden = busy; $("hint").hidden = noAids || !!S.ranked; $("ctxHint").hidden = noAids || !!S.ranked;
+    $("show").hidden = noAids || !!S.ranked;
     $("show").textContent = S.recog ? "Show answer" : "Show verse";
     chapW.setDisabled(fin); verseW.setDisabled(fin);
     $("next").hidden = !fin;
@@ -2014,6 +2113,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       setMsg(clean ? "Word perfect." : (S.attempts > 1 ? "Correct after " + S.attempts + " tries." : "Correct (hints used)."), "good");
       $("diffWrap").hidden = true;
       recordStat(true);
+      if (S.ranked) S.ranked.points += rankedVersePoints(null);   // +100 (+ time bonus) or +200 in Test Mode
       setPhase("next");
     } else {
       const miss = wrong.filter(function (o) { return o.t === "miss"; }).length;
@@ -2027,8 +2127,14 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
         setPhase("review");
       } else {
         S.wrong.push(cur());
-        setMsg(text + " Moving on; this verse is saved for practice.", "bad");
         recordStat(false);
+        if (S.ranked) {
+          const pen = rankedVersePoints(ops);   // −(word penalty) in Practice, a flat −200 in Test Mode
+          S.ranked.points += pen;
+          setMsg(text + " That costs " + Math.abs(pen) + " point" + (Math.abs(pen) === 1 ? "" : "s") + ".", "bad");
+        } else {
+          setMsg(text + " Moving on; this verse is saved for practice.", "bad");
+        }
         setPhase("next");
       }
     }
@@ -2075,6 +2181,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const n = S.ctxHints;
     $("ctxLine").textContent = "Key words: " + words.slice(0, n).join("  \u00b7  ") +
       (n < words.length ? "  \u2026" : "  (that's all of them)");
+    if (S.ranked) { S.ranked.points -= 75; updateProgress(); }   // a context hint costs 75 points, no cap
     $("answer").focus({ preventScroll: true });
   }
 
@@ -2083,6 +2190,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const words = normalize(verseText()).split(" ");
     const n = Math.min(S.hints, words.length);
     $("hintLine").textContent = words.slice(0, n).join(" ") + (n < words.length ? " …" : "");
+    if (S.ranked) { S.ranked.points -= 25; updateProgress(); }   // a hint costs 25 points, no cap
     $("answer").focus({ preventScroll: true });
   }
 
@@ -2182,7 +2290,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   // verses not yet done are reshuffled too, so a pause can't be used to look ahead; in
   // Bible order they stay in order.
   function pause() {
-    if (!S || S.paused || S.timeUp || S.test || $("card").hidden) return;   // no Pause in Test Mode
+    if (!S || S.paused || S.timeUp || S.test || $("card").hidden) return;   // no Pause in Test Mode (the Esc key is blocked too)
+    rankedPause();
     if (S.deadline !== null) {
       const left = Math.max(0, (S.deadline - performance.now()) / 1000);
       stopTick();
@@ -2233,6 +2342,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       S.timeLeftAtEnd = S.deadline !== null ? (S.deadline - performance.now()) / 1000 : S.rangeLeft;
     stopTick();
     S.deadline = null;
+    // a ranked run ends on its own screen, and a flawless run earns its bonus there
+    if (S.ranked) return finishRanked();
     updateProgress();
     $("fill").style.width = "100%";
     $("progText").textContent = S.timeUp ? "Time's up" : "Finished";
@@ -2299,6 +2410,48 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   }
   $("incHelped").addEventListener("change", function () { if (S && !$("done").hidden) refreshRetry(); });
 
+  // ---------- ranked results: one pass, one score. No retry buttons: Main menu is the only way out.
+  function finishRanked() {
+    const perfect = S.wrong.length === 0 && S.notReached.length === 0 && S.assist === 0;
+    if (perfect) {
+      S.ranked.bonus = S.clean * (S.test ? 300 : 100);   // 300 per verse in Test Mode, 100 in Practice
+      S.ranked.points += S.ranked.bonus;
+    }
+    S.rankDone = { perfect: perfect, clean: S.clean, wrong: S.wrong, points: S.ranked.points, label: S.label };
+    const R = S.rankDone;
+    $("rLabel").textContent = R.label;
+    $("rSub").textContent = R.clean + " of " + (S.clean + S.wrong.length) + " verse" + (S.clean + S.wrong.length === 1 ? "" : "s") +
+      " correct" + (perfect
+        ? (S.test ? ". A flawless Test Mode run: the " + S.ranked.bonus + " bonus points are yours!"
+                  : ". A flawless run: the " + S.ranked.bonus + " bonus points are yours!")
+        : ".");
+    $("rPoints").textContent = R.points;
+    $("rPointsLabel").textContent = R.points < 0 ? "points lost" : "points earned";
+    $("rCorrect").textContent = R.clean;
+    $("rIncorrect").textContent = R.wrong.length;
+    const list = $("rMissList");
+    list.textContent = "";
+    if (R.wrong.length) {
+      const p = document.createElement("p");
+      const b = document.createElement("strong");
+      b.textContent = "Incorrect: ";
+      p.appendChild(b);
+      p.appendChild(document.createTextNode(sortRefs(R.wrong).join("  \u00b7  ")));
+      list.appendChild(p);
+    } else {
+      list.textContent = "Every verse right. Well done.";
+    }
+    showScreen("rdone");
+    window.scrollTo(0, 0);
+  }
+  // leaving a ranked run or its results: back to the menu, toggles start over
+  function rankedExit() {
+    resetModeToggles();
+    showSetup();
+  }
+  $("rMenu").addEventListener("click", rankedExit);
+  $("rToMenu").addEventListener("click", rankedExit);
+
   $("retry").addEventListener("click", function () {
     const err = retryTimer.setting()[2];
     if (err) { retryTimer.msg.textContent = err; retryTimer.msg.className = "note err"; return; }
@@ -2344,7 +2497,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (page === "analytics") renderAnalytics();
     window.scrollTo(0, 0);
   }
-  function showScreen(id) { ["setup", "session", "settings", "guide", "vlist"].forEach(function (x) { $(x).hidden = x !== id; }); }
+  function showScreen(id) { ["setup", "session", "rdone", "settings", "guide", "vlist"].forEach(function (x) { $(x).hidden = x !== id; }); }
   $("navTheme").addEventListener("click", function () { showSettings("theme"); });
   $("navText").addEventListener("click", function () { showSettings("text"); });
   $("navFonts").addEventListener("click", function () { showSettings("fonts"); });
@@ -2576,6 +2729,24 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     resetModeToggles();
     showSetup();
   }
+  // Ranked needs at least 10 verses in the range, like Test Mode; Prototyping lifts the rule
+  function rankRangeTooSmall() {
+    if (!isRanked() || isPrototyping()) return false;
+    const r = readRange();
+    if (r.error) return false;
+    return buildRange(idx, r.c1, r.v1, r.c2, r.v2).length < TEST_MIN_VERSES;
+  }
+  function updateRankMinNote() {
+    const el = $("rankMinNote");
+    if (!el) return;
+    if (rankRangeTooSmall()) {
+      el.textContent = "Ranked mode needs at least " + TEST_MIN_VERSES + " verses in the range. Choose a bigger range, or switch off Ranked.";
+      el.hidden = false;
+    } else {
+      el.textContent = "";
+      el.hidden = true;
+    }
+  }
   $("menu").addEventListener("click", exitToMenu);
 
   $("check").addEventListener("click", check);
@@ -2667,6 +2838,15 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       b: "<p>Choose <strong>Verse List</strong> in the mode drop-down and press <strong>Start</strong> to see the chapter and verse of every verse in your range listed on screen. Only the references are shown, not the words, and nothing is tested.</p>" +
          "<ul><li>The list follows <strong>Random order</strong>: ticked, the verses are shuffled; unticked, they're in Bible order.</li><li>Scroll inside the box to see them all. <strong>Main menu</strong> takes you back.</li></ul>",
       d: '<div class="fk-row"><span class="fk field">Mode: Verse List</span><span class="fk primary">Start</span></div>' },
+    { k: "Ranked", t: "Play for points",
+      b: "<p>Flip the <strong>Casual</strong> switch to <strong>Ranked</strong> to turn your Type/Voice runs into a scored game. Ranked needs at least 10 verses in the range, runs once through with no retries, and ends on its own results screen.</p>" +
+         "<ul><li><strong>100 points</strong> for every verse you type correctly (<strong>200</strong> in Test Mode).</li>" +
+         "<li>A wrong verse costs points based on how much of it was wrong or missing, rounded up.</li>" +
+         "<li>Hints and context hints cost 25 and 75 points, and a pause costs 50.</li>" +
+         "<li>Finish with no mistakes at all and you earn a bonus on every verse.</li>" +
+         "<li>A fast timer setting adds a bonus to every correct verse.</li></ul>" +
+         "<p>Ranked does nothing in the other modes.</p>",
+      d: '<div class="fk-row"><span class="sw-word">Casual</span><span class="switch" aria-checked="true"><span class="knob"></span></span><span class="sw-word chosen">Ranked</span></div><span class="clock">10 clean &middot; 1 with help &middot; 0 wrong &middot; 1050 points</span>' },
     { k: "Testing with someone", t: "Test with another person",
       b: "<p>Choose <strong>Testing with a person</strong> in the mode drop-down and press <strong>Start</strong>. Each verse is shown on screen for someone else to follow while you say it aloud.</p>" +
          "<ul><li>They press <strong>Correct</strong> or <strong>Incorrect</strong>, and the next verse comes up straight away.</li><li><strong>Undo last</strong> fixes a mis-tap.</li><li>Incorrect verses go on the retry list. Timers and Pause work the same way.</li></ul>",
@@ -2738,6 +2918,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   updateModeToggles();
   updateProtoNote();
   updateTestMinNote();
+  updateRankMinNote();
   $("newTip").hidden = !!store.get(GUIDE_SEEN_KEY);
 
   // test hook (harmless): lets an automated check read the current verse reference
