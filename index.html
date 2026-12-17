@@ -323,11 +323,16 @@ input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
 .anasel > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .anasel select { min-width: 10rem; }
 .chartcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 10px; }
-.chart-grid { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px; }
+.chart-grid { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px;
+  align-items: stretch;   /* the y-axis ticks span exactly the plot's height, so 0% lines up with the baseline */
 .chart-ytitle { grid-column: 1; grid-row: 1; writing-mode: vertical-rl; transform: rotate(180deg);
-  display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--muted); font-size: 0.9rem; padding-right: 2px; }
+  display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--muted); font-size: 0.9rem; padding-right: 2px;
+  align-self: start; height: 260px; }
+/* the ticks span just the plot's 260px, not the whole grid row (which also holds the
+   x-axis), so the 0% label sits at the graph's baseline */
 .chart-yaxis { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; justify-content: space-between;
-  text-align: right; font-size: 0.75rem; color: var(--muted); padding-right: 4px; font-variant-numeric: tabular-nums; }
+  text-align: right; font-size: 0.75rem; color: var(--muted); padding-right: 4px; font-variant-numeric: tabular-nums;
+  align-self: start; height: 260px; box-sizing: border-box; }
 /* the plot and its verse numbers scroll sideways on narrow screens (phones);
    the y-axis title, y-axis ticks and the "Verse" label stay put. Gridlines live in
    .chart-plot itself so they always span the visible width, not the scrolled one. */
@@ -339,9 +344,13 @@ input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
   border-left: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line);
   display: flex; align-items: flex-end; gap: 4px; padding: 0 5px; }
 .chart-plot .gridline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); pointer-events: none; }
-.chart-plot .bar { flex: 1 0 26px; min-width: 26px; background: var(--accent); border-radius: 2px 2px 0 0; }
+/* --slot is the per-verse column width, set by drawAnalytics to match the min-width
+   it gives the plot (26px normally, 18px when the numbers are rotated). Bars and the
+   invisible .bar-space placeholders keep every bar exactly over its verse number. */
+.chart-plot .bar, .chart-plot .bar-space { flex: 1 0 var(--slot, 26px); min-width: var(--slot, 26px); }
+.chart-plot .bar { background: var(--accent); border-radius: 2px 2px 0 0; }
 .chart-xaxis { display: flex; gap: 4px; padding: 3px 5px 0; }
-.chart-xaxis span { flex: 1 0 26px; min-width: 26px; text-align: center; font-size: 0.65rem; color: var(--muted);
+.chart-xaxis span { flex: 1 0 var(--slot, 26px); min-width: var(--slot, 26px); text-align: center; font-size: 0.65rem; color: var(--muted);
   font-variant-numeric: tabular-nums; overflow: hidden; }
 .chart-xaxis.dense { padding-bottom: 2.4em; }
 .chart-xaxis.dense span { transform: rotate(-55deg); white-space: nowrap; }
@@ -2403,7 +2412,12 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     // on wide screens the bars share the width evenly; on narrow ones they keep a
     // minimum width and the plot scrolls sideways instead (see .chart-scroll)
     const minW = many ? 18 : 26;
-    plot.style.minWidth = xax.style.minWidth = (vs.length * (minW + 4) + 10) + "px";
+    // the same min-width on both, less the plot's 1.5px left border, so their content
+    // boxes are identical and every bar lines up exactly over its verse number below
+    const w = (vs.length * (minW + 4) + 10) + "px";
+    plot.style.minWidth = w; xax.style.minWidth = "calc(" + w + " - 1.5px)";
+    plot.style.setProperty("--slot", minW + "px");
+    xax.style.setProperty("--slot", minW + "px");
     vs.forEach(function (v) {
       const p = versePct(stats, c + ":" + v);   // null when this verse hasn't been attempted yet
       if (p > 0) {   // no bar for 0% or for verses with no statistics
@@ -2411,6 +2425,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
         bar.style.height = Math.max(p, 1.5) + "%";
         bar.title = b.title + " " + c + ":" + v + " \u2014 " + p + "% correct";
         plot.appendChild(bar);
+      } else {
+        // an empty slot keeps the bar over its own verse: without it the bars would
+        // stretch across the whole plot and cover several verse numbers
+        const sp = document.createElement("div"); sp.className = "bar-space";
+        plot.appendChild(sp);
       }
       const t = document.createElement("span");
       t.textContent = v;
