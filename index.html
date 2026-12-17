@@ -362,6 +362,10 @@ input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
 .rpoints { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 2px; }
 .rpoints b { font-family: var(--font-display); font-size: 3.2rem; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
 .rpoints span { font-size: 0.9rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+/* the running score on the run screen's sticky bar, printed as the run goes */
+.rpoints-run { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+.rpoints-run b { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.rpoints-run span { font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 </style>
 <script>
 // Colour themes (Settings -> Theme). Applied as early as possible so the page opens in your theme.
@@ -630,6 +634,13 @@ applyFonts(readFonts());
           <p class="note" id="anaNote"></p>
         </section>
         <section class="block">
+          <h2>Ranked mode</h2>
+          <div class="chartcard hs-card">
+            <p class="hs-line">Highest ranked score: <strong id="anaHigh">—</strong></p>
+            <p class="note" id="anaHighNote"></p>
+          </div>
+        </section>
+        <section class="block">
           <div class="delerow">
             <button type="button" class="switch" role="switch" id="delSwitch" aria-label="Delete my stats" aria-checked="false"><span class="knob"></span></button>
             <span class="field-col" id="delStatsLabel">Delete my stats</span>
@@ -738,6 +749,7 @@ applyFonts(readFonts());
         </div>
       </div>
       <div class="prog-top"><span id="progText"></span><span id="tallyText"></span></div>
+      <div class="rpoints-run" id="rankPointsBox" hidden><b id="rankPoints">0</b><span>points</span></div>
       <div class="track"><div class="fill" id="fill"></div></div>
     </div>
 
@@ -1159,6 +1171,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   const BOOK_SEL_KEY = "scripture-memory-book-v1"; // the book chosen on the front page
   const GUIDE_SEEN_KEY = "scripture-memory-guide-seen-v1";
   const STATS_KEY = "scripture-memory-stats-v1";   // test-mode statistics: { bookId: { "C:V": [attempts, correct] } }
+  const HS_KEY = "scripture-memory-highscores-v1"; // ranked high scores: { bookId: highest points }
 
   let books = [];          // your books
   let bookId = null;       // the chosen book
@@ -1650,6 +1663,17 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     return 0;
   }
   function rankedStart() { return { points: 0, pauses: 0, bonus: 0, bonusPer: 0 }; }
+  // ranked high scores, saved on this device like everything else: { bookId: highest points }
+  function loadHighScores() {
+    try { return JSON.parse(store.get(HS_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function saveHighScore(bid, points) {
+    if (!bid || !Number.isFinite(points)) return;
+    const all = loadHighScores();
+    if (!(points > (all[bid] || -Infinity))) return;   // only a new high score is kept
+    all[bid] = points;
+    store.set(HS_KEY, JSON.stringify(all));
+  }
   function rankedPause() {
     // Test Mode has no pause at all, so it never pays the pause penalty
     if (!S || !S.ranked || S.test) return;
@@ -1813,6 +1837,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       test: test,
       ranked: ranked ? rankedStart() : null,   // points for this ranked run, or null when not ranked
       bonusPer: ranked ? timeBonus() : 0,      // time bonus earned per correct verse
+      shuffleBonus: ranked && $("optShuffle").checked,   // random order earns a 20% bonus at the end
       flagged: new Set(),        // paused on after a hint or mistake: can't come back as "clean"
       mode: mode,                // null, "range" or "verse"
       secs: ts[1],               // the time you set, in seconds
@@ -1829,6 +1854,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (S.recog) setWheels(refParts(list[0])[0], 1);
     showScreen("session");
     showOnly("card");
+    $("rankPointsBox").hidden = !S.ranked;   // the running score shows only in ranked runs
     $("pause").hidden = S.test;   // Test Mode has no Pause button
     $("rangeLabel").textContent = label;
     setClock("", "");
@@ -1843,7 +1869,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       : S.clean + " clean \u00b7 " + S.assist + " with help \u00b7 " + S.wrong.length + " wrong";
     if (S.notReached.length) t += " · " + S.notReached.length + " not reached";
     $("tallyText").textContent = t;
-    if (S.ranked) t += " · " + S.ranked.points + " points";   // the running score on the progress bar
+    // the running score, printed on screen as the run goes
+    if (S.ranked) {
+      t += " · " + S.ranked.points + " points";
+      $("rankPoints").textContent = S.ranked.points;
+    }
     $("fill").style.width = (100 * Math.min(S.i, n) / n) + "%";
   }
 
@@ -1881,9 +1911,10 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     }
     const busy = fin || rev;
     // Test Mode removes the hints and "Show verse": only your own recall counts.
-    // Ranked also removes them, and "Show verse" is gone entirely in ranked mode.
-    const noAids = busy || S.recog || S.test || S.ranked;
-    $("check").hidden = busy; $("hint").hidden = noAids || !!S.ranked; $("ctxHint").hidden = noAids || !!S.ranked;
+    // Ranked Practice keeps the hints (each costs points) but "Show verse" is gone entirely;
+    // ranked Test Mode has no hints, just like Test Mode.
+    const noAids = busy || S.recog || S.test;
+    $("check").hidden = busy; $("hint").hidden = noAids; $("ctxHint").hidden = noAids;
     $("show").hidden = noAids || !!S.ranked;
     $("show").textContent = S.recog ? "Show answer" : "Show verse";
     chapW.setDisabled(fin); verseW.setDisabled(fin);
@@ -2417,14 +2448,22 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       S.ranked.bonus = S.clean * (S.test ? 300 : 100);   // 300 per verse in Test Mode, 100 in Practice
       S.ranked.points += S.ranked.bonus;
     }
-    S.rankDone = { perfect: perfect, clean: S.clean, wrong: S.wrong, points: S.ranked.points, label: S.label };
+    // random order is harder: the final score earns a 20% bonus
+    let final = S.ranked.points;
+    if (S.shuffleBonus) {
+      S.ranked.shuffleBonus = Math.round(final * 0.2);
+      final += S.ranked.shuffleBonus;
+    }
+    saveHighScore(bookId, final);   // the highest ranked score is remembered for this book
+    S.rankDone = { perfect: perfect, clean: S.clean, wrong: S.wrong, points: final, label: S.label };
     const R = S.rankDone;
     $("rLabel").textContent = R.label;
     $("rSub").textContent = R.clean + " of " + (S.clean + S.wrong.length) + " verse" + (S.clean + S.wrong.length === 1 ? "" : "s") +
       " correct" + (perfect
         ? (S.test ? ". A flawless Test Mode run: the " + S.ranked.bonus + " bonus points are yours!"
                   : ". A flawless run: the " + S.ranked.bonus + " bonus points are yours!")
-        : ".");
+        : ".") +
+      (S.ranked.shuffleBonus ? " Random order added a 20% bonus of " + S.ranked.shuffleBonus + " points." : ".");
     $("rPoints").textContent = R.points;
     $("rPointsLabel").textContent = R.points < 0 ? "points lost" : "points earned";
     $("rCorrect").textContent = R.clean;
@@ -2594,6 +2633,17 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("anaNote").textContent = nData
       ? "From " + nData + " of " + vs.length + " verse" + (vs.length === 1 ? "" : "s") + " attempted in Test Mode. Verses without statistics show no bar."
       : "No statistics for chapter " + c + " yet \u2014 verses you haven't tested show no bars.";
+    renderHighScore();
+  }
+  // the highest ranked score ever achieved in the chosen book, saved on this device
+  function renderHighScore() {
+    const hs = loadHighScores();
+    const b = books.find(function (x) { return x.id === $("anaBook").value; });
+    const v = b ? hs[b.id] : null;
+    $("anaHigh").textContent = (typeof v === "number" && v > 0) ? v + " points" : "\u2014";
+    $("anaHighNote").textContent = (typeof v === "number" && v > 0)
+      ? "Your best ranked run in " + b.title + " so far. It is saved on this device."
+      : "No ranked runs scored in " + (b ? b.title : "this book") + " yet. Play a ranked run to set your first score.";
   }
   $("anaBook").addEventListener("change", function () { fillAnaChapters(); drawAnalytics(); });
   $("anaChapter").addEventListener("change", drawAnalytics);
@@ -2603,10 +2653,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("delSwitch").setAttribute("aria-checked", on ? "true" : "false");
     $("delConfirm").disabled = !on;
   });
-  // "Confirm delete" wipes all stored stats; only reachable while the toggle is on
+  // "Confirm delete" wipes all stored stats and ranked high scores; only reachable while the toggle is on
   $("delConfirm").addEventListener("click", function () {
     if ($("delSwitch").getAttribute("aria-checked") !== "true") return;   // safety: button is disabled, but double-check
     store.del(STATS_KEY);
+    store.del(HS_KEY);
     drawAnalytics();
     $("delSwitch").setAttribute("aria-checked", "false");   // flip the toggle back off after a delete
     $("delConfirm").disabled = true;
@@ -2844,7 +2895,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<li>A wrong verse costs points based on how much of it was wrong or missing, rounded up.</li>" +
          "<li>Hints and context hints cost 25 and 75 points, and a pause costs 50.</li>" +
          "<li>Finish with no mistakes at all and you earn a bonus on every verse.</li>" +
-         "<li>A fast timer setting adds a bonus to every correct verse.</li></ul>" +
+         "<li>A fast timer setting adds a bonus to every correct verse.</li>" +
+         "<li>Playing in <strong>random order</strong> adds a 20% bonus to the final score.</li></ul>" +
          "<p>Ranked does nothing in the other modes.</p>",
       d: '<div class="fk-row"><span class="sw-word">Casual</span><span class="switch" aria-checked="true"><span class="knob"></span></span><span class="sw-word chosen">Ranked</span></div><span class="clock">10 clean &middot; 1 with help &middot; 0 wrong &middot; 1050 points</span>' },
     { k: "Testing with someone", t: "Test with another person",
