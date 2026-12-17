@@ -323,18 +323,25 @@ input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
 .anasel > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .anasel select { min-width: 10rem; }
 .chartcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 10px; }
-.chart-grid { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; }
+.chart-grid { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px; }
 .chart-ytitle { grid-column: 1; grid-row: 1; writing-mode: vertical-rl; transform: rotate(180deg);
   display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--muted); font-size: 0.9rem; padding-right: 2px; }
 .chart-yaxis { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; justify-content: space-between;
   text-align: right; font-size: 0.75rem; color: var(--muted); padding-right: 4px; font-variant-numeric: tabular-nums; }
-.chart-plot { grid-column: 3; grid-row: 1; position: relative; height: 260px;
+/* the plot and its verse numbers scroll sideways on narrow screens (phones);
+   the y-axis title, y-axis ticks and the "Verse" label stay put. Gridlines live in
+   .chart-plot itself so they always span the visible width, not the scrolled one. */
+/* overflow-y: scroll reserves the horizontal scrollbar's height always, so the chart
+   doesn't jump when bars appear; the bar itself is hidden (swipe/drag still scrolls) */
+.chart-scroll { grid-column: 3; min-width: 0; overflow-x: auto; overflow-y: scroll; scrollbar-width: none; }
+.chart-scroll::-webkit-scrollbar { display: none; }
+.chart-plot { position: relative; height: 260px;
   border-left: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line);
   display: flex; align-items: flex-end; gap: 4px; padding: 0 5px; }
 .chart-plot .gridline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); pointer-events: none; }
-.chart-plot .bar { flex: 1 1 0; min-width: 2px; background: var(--accent); border-radius: 2px 2px 0 0; }
-.chart-xaxis { grid-column: 3; grid-row: 2; display: flex; gap: 4px; padding: 3px 5px 0; }
-.chart-xaxis span { flex: 1 1 0; min-width: 0; text-align: center; font-size: 0.65rem; color: var(--muted);
+.chart-plot .bar { flex: 1 0 26px; min-width: 26px; background: var(--accent); border-radius: 2px 2px 0 0; }
+.chart-xaxis { display: flex; gap: 4px; padding: 3px 5px 0; }
+.chart-xaxis span { flex: 1 0 26px; min-width: 26px; text-align: center; font-size: 0.65rem; color: var(--muted);
   font-variant-numeric: tabular-nums; overflow: hidden; }
 .chart-xaxis.dense { padding-bottom: 2.4em; }
 .chart-xaxis.dense span { transform: rotate(-55deg); white-space: nowrap; }
@@ -596,13 +603,14 @@ applyFonts(readFonts());
             <div class="chart-grid">
               <div class="chart-ytitle">Correct (%)</div>
               <div class="chart-yaxis" id="anaYAxis"></div>
-              <div class="chart-plot" id="anaPlot"></div>
-              <div class="chart-xaxis" id="anaXAxis"></div>
+              <div class="chart-scroll" id="anaPlotScroll">
+                <div class="chart-plot" id="anaPlot"></div>
+                <div class="chart-xaxis" id="anaXAxis"></div>
+              </div>
             </div>
             <p class="chart-xtitle">Verse</p>
           </div>
           <p class="note" id="anaNote"></p>
-          <div class="btns"><button type="button" class="link" id="anaReset" hidden>Reset analytics stats</button></div>
         </section>
         <section class="block">
           <div class="delerow">
@@ -2366,7 +2374,6 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       const o = document.createElement("option"); o.value = ""; o.textContent = "No books yet"; csel.appendChild(o);
       $("anaPlot").textContent = ""; $("anaXAxis").textContent = ""; $("anaYAxis").textContent = "";
       $("anaNote").textContent = "No books yet. Add one in Settings \u2192 Text.";
-      $("anaReset").hidden = true;
       return;
     }
     bsel.value = books.some(function (b) { return b.id === keep; }) ? keep : (bookId || books[0].id);
@@ -2383,7 +2390,6 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const vs = ix.verses[c] || [];
     const stats = bookStats(b.id);
     const nData = vs.filter(function (v) { return stats[c + ":" + v]; }).length;
-    $("anaReset").hidden = Object.keys(stats).length === 0;
     // y axis: 0 to 100% with dashed grid lines every 25%
     [100, 75, 50, 25, 0].forEach(function (p) {
       const lab = document.createElement("span"); lab.textContent = p + "%"; yax.appendChild(lab);
@@ -2394,6 +2400,10 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     });
     const many = vs.length > 16;   // narrow bars: rotate the verse numbers so they stay legible
     xax.classList.toggle("dense", many);
+    // on wide screens the bars share the width evenly; on narrow ones they keep a
+    // minimum width and the plot scrolls sideways instead (see .chart-scroll)
+    const minW = many ? 18 : 26;
+    plot.style.minWidth = xax.style.minWidth = (vs.length * (minW + 4) + 10) + "px";
     vs.forEach(function (v) {
       const p = versePct(stats, c + ":" + v);   // null when this verse hasn't been attempted yet
       if (p > 0) {   // no bar for 0% or for verses with no statistics
@@ -2407,14 +2417,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       if (many) t.title = "Verse " + v;
       xax.appendChild(t);
     });
+    $("anaPlotScroll").scrollLeft = 0;   // a new chapter starts at the left edge
     $("anaNote").textContent = nData
       ? "From " + nData + " of " + vs.length + " verse" + (vs.length === 1 ? "" : "s") + " attempted in Test Mode. Verses without statistics show no bar."
       : "No statistics for chapter " + c + " yet \u2014 verses you haven't tested show no bars.";
   }
-  $("anaReset").addEventListener("click", function () {
-    store.del(STATS_KEY);
-    drawAnalytics();
-  });
   $("anaBook").addEventListener("change", function () { fillAnaChapters(); drawAnalytics(); });
   $("anaChapter").addEventListener("change", drawAnalytics);
   // "Delete my stats": the Confirm delete button is greyed out until the toggle is on
@@ -2422,6 +2429,14 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const on = $("delSwitch").getAttribute("aria-checked") !== "true";
     $("delSwitch").setAttribute("aria-checked", on ? "true" : "false");
     $("delConfirm").disabled = !on;
+  });
+  // "Confirm delete" wipes all stored stats; only reachable while the toggle is on
+  $("delConfirm").addEventListener("click", function () {
+    if ($("delSwitch").getAttribute("aria-checked") !== "true") return;   // safety: button is disabled, but double-check
+    store.del(STATS_KEY);
+    drawAnalytics();
+    $("delSwitch").setAttribute("aria-checked", "false");   // flip the toggle back off after a delete
+    $("delConfirm").disabled = true;
   });
 
   // ---------- fonts page
