@@ -137,6 +137,17 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .row { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
 
 .pair { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+/* split sections: one From–To row per split, numbered like a list */
+.splitrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 0; }
+.splitrow .splitnum { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--muted);
+  min-width: 4.6rem; font-variant-numeric: tabular-nums; }
+.splitrow .splitword { font-weight: 700; font-size: 0.95rem; margin-left: 2px; }
+.splitrow .field { gap: 5px; }
+.splitrow input[type="number"] { width: 3.7rem; }
+/* the number-of-splits drop-down sits beside the toggle, so it stays narrow */
+#splitRow select { width: auto; min-width: 4rem; max-width: 6rem; min-height: 40px; padding: 4px 8px; }
+#splitRow select:disabled { opacity: 0.45; cursor: not-allowed; }
+#splitRow .field { color: var(--fg); }
 .lab { width: 3rem; font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
 .field { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.95rem; }
 input[type="number"] {
@@ -312,11 +323,20 @@ input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
 .fk.menu { border: 2px solid var(--bad); color: var(--bad); font-weight: 700; }
 .fk.field { min-width: 9rem; color: var(--muted); }
 .fk-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-.dot { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-.dot[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 700; }
 .guide-nav { display: flex; justify-content: space-between; gap: 10px; }
 .guide-nav button { min-width: 7rem; }
+/* guide topic menu: the side list doubles as nav (topic buttons) and as the in-topic step nav */
+.guide-layout .side { gap: 8px; }
+.guide-navlist { display: flex; flex-direction: column; gap: 8px; }
+.guide-navlist .nav-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 12px; }
+.guide-navlist .nav-sub { font-size: 0.8rem; font-weight: 400; color: var(--muted); line-height: 1.35; }
+.guide-navlist .nav-btn[aria-current="page"] .nav-sub { color: var(--accent); }
+.guide-navlist .nav-btn.is-topic[aria-current="page"] { background: none; border-color: var(--line); color: var(--fg); }
+@media (max-width: 640px) {
+  /* on phones the topic list stays a vertical list under the Main menu button */
+  .guide-layout .side { flex-direction: column; align-items: stretch; }
+  .guide-navlist { width: 100%; }
+}
 
 /* analytics page */
 .anasel { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: flex-end; }
@@ -454,12 +474,12 @@ applyFonts(readFonts());
       <p class="lede">Pick any stretch of the passage, then type or speak each verse from memory. Every verse is tested once, and mistakes are collected for the end.</p>
     </header>
     <div class="newtip" id="newTip" hidden>
-      <span>New here? The Guide walks you through everything in a couple of minutes.</span>
+      <span>New here? The Guide shows you around the app, one topic at a time.</span>
       <button type="button" class="primary" id="newTipGo">Open the Guide</button>
       <button type="button" class="link" id="newTipHide">Hide</button>
     </div>
 
-    <!-- Book: choose which of your books to practise (books are added in Settings > Text) -->
+    <!-- Book: choose which of your books to practice (books are added in Settings > Text) -->
     <section class="block">
       <h2><label for="bookSel">Book</label></h2>
       <select id="bookSel"></select>
@@ -470,17 +490,35 @@ applyFonts(readFonts());
     <section class="block cols">
       <div class="col">
         <h2>Range</h2>
-        <div class="pair">
-          <span class="lab">From</span>
-          <label class="field">Chapter <input id="c1" type="number" inputmode="numeric" min="1" value="1"></label>
-          <label class="field">Verse <input id="v1" type="number" inputmode="numeric" min="1" value="1"></label>
+        <!-- Split Sections: several From–To sections instead of one range -->
+        <div class="pair" id="splitRow">
+          <button type="button" class="switch" role="switch" id="splitSwitch" aria-label="Split Sections" aria-checked="false"><span class="knob"></span></button>
+          <span class="field-col" id="splitLabel">Split Sections</span>
+          <label class="field">Number of splits
+            <select id="splitCount" aria-label="Number of splits" disabled>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </label>
         </div>
-        <div class="pair">
-          <span class="lab">To</span>
-          <label class="field">Chapter <input id="c2" type="number" inputmode="numeric" min="1" value="1"></label>
-          <label class="field">Verse <input id="v2" type="number" inputmode="numeric" min="1" value="7"></label>
+        <p class="note" id="splitNote"></p>
+        <div id="rangeSingle">
+          <div class="pair">
+            <span class="lab">From</span>
+            <label class="field">Chapter <input id="c1" type="number" inputmode="numeric" min="1" value="1"></label>
+            <label class="field">Verse <input id="v1" type="number" inputmode="numeric" min="1" value="1"></label>
+          </div>
+          <div class="pair">
+            <span class="lab">To</span>
+            <label class="field">Chapter <input id="c2" type="number" inputmode="numeric" min="1" value="1"></label>
+            <label class="field">Verse <input id="v2" type="number" inputmode="numeric" min="1" value="7"></label>
+          </div>
+          <button type="button" class="link" id="whole">Use the whole of the From chapter</button>
         </div>
-        <button type="button" class="link" id="whole">Use the whole of the From chapter</button>
+        <!-- one pair of From/To boxes per split; built by renderSplitSections -->
+        <div id="rangeSections" hidden></div>
         <p id="rangeMsg" role="status"></p>
       </div>
       <!-- Timer: off by default; the slide switch picks whole range or each verse -->
@@ -580,7 +618,7 @@ applyFonts(readFonts());
       </div>
       <div class="pane" id="textPane" hidden>
         <h1>Text</h1>
-        <p class="lede">Add the Bible text you want to practise: choose a <strong>PDF</strong> of the book and the app reads the verses out of it, or a text file with one verse per line, like <code>C1V1 - ...</code>. Everything stays on this device and is never uploaded.</p>
+        <p class="lede">Add the Bible text you want to practice: choose a <strong>PDF</strong> of the book and the app reads the verses out of it, or a text file with one verse per line, like <code>C1V1 - ...</code>. Everything stays on this device and is never uploaded.</p>
         <section class="block">
           <h2>Add a book</h2>
           <label class="field-col" for="newTitle">Book title</label>
@@ -596,7 +634,7 @@ applyFonts(readFonts());
           </div>
           <p class="note">Adding a book with the same title as one you already have replaces its text.</p>
           <p class="note">PDFs work when chapter numbers are printed large and verse numbers small, as in most Bibles. For a journal or Bible PDF with several books, type the book's title first, so the app reads only that book's pages.</p>
-          <p><button type="button" class="link" id="goPractise" hidden>Go to the main menu to start &rarr;</button></p>
+          <p><button type="button" class="link" id="goPractice" hidden>Go to the main menu to start &rarr;</button></p>
         </section>
         <section class="block">
           <h2>Your books</h2>
@@ -636,7 +674,8 @@ applyFonts(readFonts());
         <section class="block">
           <h2>Ranked mode</h2>
           <div class="chartcard hs-card">
-            <p class="hs-line">Highest ranked score: <strong id="anaHigh">—</strong></p>
+            <p class="hs-line">Highest ranked score: <strong id="anaHigh">—</strong> / <strong id="anaMax">—</strong></p>
+            <p class="note ok" id="anaMastered" hidden></p>
             <p class="note" id="anaHighNote"></p>
           </div>
         </section>
@@ -689,23 +728,27 @@ applyFonts(readFonts());
   </section>
 
   <!-- ======================= GUIDE ======================= -->
+  <!-- same layout as Settings: a side menu of topics on the left, the chosen topic on the right.
+       The topic menu appears first; picking a topic shows its steps one at a time. -->
   <section id="guide" hidden>
-    <div class="guide">
-      <div class="guide-top">
+    <div class="settings guide-layout">
+      <nav class="side" aria-label="Guide">
+        <p class="side-title">Guide</p>
         <button type="button" class="menu-btn" id="guideMenu">&larr; Main menu</button>
-        <span class="note" id="guideCount"></span>
-      </div>
-      <div class="card">
+        <div id="guideNavList" class="guide-navlist"></div>
+      </nav>
+      <div class="pane" id="guidePane">
         <p class="eyebrow" id="guideKicker"></p>
         <h1 id="guideTitle" tabindex="-1"></h1>
         <div class="guide-body" id="guideBody"></div>
         <div class="guide-demo" id="guideDemo" aria-hidden="true"></div>
+        <p class="note" id="guideCount"></p>
+        <!-- hidden for single-step topics: those are just a page of instructions -->
+        <div class="guide-nav" id="guideNav">
+          <button type="button" id="guideBack">Back</button>
+          <button type="button" class="primary" id="guideNext">Next</button>
+        </div>
       </div>
-      <div class="guide-nav">
-        <button type="button" id="guideBack">Back</button>
-        <button type="button" class="primary" id="guideNext">Next</button>
-      </div>
-      <div class="dots" id="guideDots" aria-label="Guide steps"></div>
     </div>
   </section>
 
@@ -883,6 +926,40 @@ function buildRange(idx, c1, v1, c2, v2) {
   return out;
 }
 
+// Split sections: build the verse list from several From–To sections instead of one range.
+// sections = [{ c1, v1, c2, v2 }, ...]; returns the sorted, de-duplicated verse list.
+function buildSections(idx, sections) {
+  const seen = new Set(), out = [];
+  sections.forEach(function (s) {
+    buildRange(idx, s.c1, s.v1, s.c2, s.v2).forEach(function (ref) {
+      if (!seen.has(ref)) { seen.add(ref); out.push(ref); }
+    });
+  });
+  return sortRefs(out);
+}
+
+// Which refs appear in more than one section: "3:4\u20133:9" style ranges, or single refs.
+// Returns "", or a message naming every overlap between sections.
+// verseCount = a function (c1, v1, c2, v2) -> the refs that section covers.
+function overlapProblem(sections, verseCount) {
+  const spans = [];           // per section: the refs it covers
+  sections.forEach(function (s) {
+    spans.push(verseCount(s.c1, s.v1, s.c2, s.v2));
+  });
+  const overlaps = [];
+  for (let i = 0; i < spans.length && overlaps.length < 3; i++)
+    for (let j = i + 1; j < spans.length && overlaps.length < 3; j++) {
+      const dup = spans[i].filter(function (r) { return spans[j].indexOf(r) >= 0; });
+      if (dup.length) overlaps.push({ i: i, j: j, n: dup.length, first: dup[0], last: dup[dup.length - 1] });
+    }
+  if (!overlaps.length) return "";
+  return "Sections " + overlaps.map(function (o) {
+    return (o.i + 1) + " and " + (o.j + 1);
+  }).join(", ") + " overlap (" + overlaps.map(function (o) {
+    return o.first === o.last ? o.first : o.first + "\u2013" + o.last;
+  }).join(", ") + "). Change the sections so no verse is covered twice.";
+}
+
 // a title from a file name: "romans.txt" -> "Romans", "1_corinthians.txt" -> "1 Corinthians"
 function titleFromFile(name) {
   return name.replace(/\.[^.]*$/, "").replace(/[_-]+/g, " ").trim()
@@ -995,6 +1072,16 @@ function keyWords(text) {
     out.push(w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
   });
   return out;
+}
+
+// The highest score a ranked run can possibly earn in a book: the true maximum of the
+// ranked rules in Test Mode (the hardest setting), a perfect run, in random order.
+// Per verse: 200 correct + 300 flawless-run bonus = 500, then the 20% random-order
+// bonus multiplies the total: 500 × 1.2 = 600 per verse. N = verses in the book.
+// (The time bonus cannot raise this: the app's perfect-run maths is 200×N + 300×N,
+// then ×1.2 for random order — verified against a real perfect run in test/rankedmax.mjs.)
+function maxRankedScore(n) {
+  return Math.round(n * (200 + 300) * 1.2);
 }
 
 function fmtTime(seconds) {
@@ -1308,7 +1395,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     bookId = store.get(BOOK_SEL_KEY);
   }
 
-  // make a book the one you practise; null picks the first
+  // make a book the one you practice; null picks the first
   function selectBook(id) {
     const b = books.find(function (x) { return x.id === id; }) || books[0] || null;
     bookId = b ? b.id : null;
@@ -1430,7 +1517,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("dropLabel").textContent = name;
     $("dropNote").textContent = describe(text) + ". Tap to choose a different file.";
     $("addBook").disabled = false;
-    $("goPractise").hidden = true;
+    $("goPractice").hidden = true;
     setStatus(message, "");
   }
 
@@ -1468,7 +1555,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   }
   // a different title can mean different pages in a journal PDF, so read it again
   $("newTitle").addEventListener("change", function () { if (lastPdf && pending) textFromPdf(); });
-  $("goPractise").addEventListener("click", function () { showSetup(); });
+  $("goPractice").addEventListener("click", function () { showSetup(); });
   $("file").addEventListener("change", function (e) { handleFile(e.target.files[0]); });
   const drop = $("drop");
   ["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
@@ -1488,7 +1575,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("file").value = ""; $("newTitle").value = "";
     $("dropLabel").textContent = "Choose a PDF or text file"; $("dropNote").textContent = "or drop it here";
     lastPdf = null;
-    $("goPractise").hidden = false;
+    $("goPractice").hidden = false;
     $("addBook").disabled = true;
     selectBook(id);
     setStatus((same ? "Replaced the text for " + same.title : "Added " + title) + ". It's now chosen on the main menu." +
@@ -1539,37 +1626,142 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
 
   // ---------- range
   function num(id) { const s = $(id).value.trim(); return s === "" ? NaN : Number(s); }
-  function readRange() {
-    const c1 = num("c1"), v1 = num("v1"), c2 = num("c2"), v2 = num("v2");
-    const p = refProblem(idx, bookTitle, c1, v1, "From") || refProblem(idx, bookTitle, c2, v2, "To");
+  // the refs one section covers, straight from the book's text (used to find overlaps)
+  function sectionRefs(c1, v1, c2, v2) { return buildRange(idx, c1, v1, c2, v2); }
+  // one section's boxes: returns { error }, or { c1, v1, c2, v2, refs } when it is valid
+  function readSection(c1, v1, c2, v2, which) {
+    const p = refProblem(idx, bookTitle, c1, v1, which + ": From") || refProblem(idx, bookTitle, c2, v2, which + ": To");
     if (p) return { error: p };
-    if (c1 * 1000 + v1 > c2 * 1000 + v2) return { error: "The end comes before the start. Swap them or change the To verse." };
-    return { c1: c1, v1: v1, c2: c2, v2: v2 };
+    if (c1 * 1000 + v1 > c2 * 1000 + v2)
+      return { error: which + ": the end comes before the start. Swap them or change the To verse." };
+    return { c1: c1, v1: v1, c2: c2, v2: v2, refs: sectionRefs(c1, v1, c2, v2) };
+  }
+  // the normal single range, read from the From/To boxes
+  function readRange() {
+    return readSection(num("c1"), num("v1"), num("c2"), num("v2"), "Range");
+  }
+  // every section the run should use: { error } when something is wrong, otherwise
+  // { sections, refs } with the combined (de-duplicated) verse list
+  function readAll() {
+    if (!isSplitOn()) {
+      const r = readRange();
+      return r.error ? { error: r.error } : { sections: null, refs: r.refs };
+    }
+    const n = splitCountValue(), sections = [];
+    for (let k = 1; k <= n; k++) {
+      const r = readSection(num("sc1_" + k), num("sv1_" + k), num("sc2_" + k), num("sv2_" + k), "Section " + k);
+      if (r.error) return { error: r.error };
+      sections.push(r);
+    }
+    const ov = overlapProblem(sections, sectionRefs);
+    if (ov) return { error: ov };
+    return { sections: sections, refs: buildSections(idx, sections) };
+  }
+  // the verse list for whatever the range controls currently hold
+  function currentRefs() {
+    const r = readAll();
+    return r.error ? [] : r.refs;
   }
   function timerSetting() { return mainTimer ? mainTimer.setting() : [null, 0, ""]; }
   function updateRangeMsg() {
-    const r = readRange(), el = $("rangeMsg");
+    const r = readAll(), el = $("rangeMsg");
     if (r.error) { el.textContent = r.error; el.className = "err"; }
     else {
-      const n = buildRange(idx, r.c1, r.v1, r.c2, r.v2).length;
-      let text = n + (n === 1 ? " verse" : " verses") + " in this range.";
+      const n = r.refs.length;
+      let text = n + (n === 1 ? " verse" : " verses") + (isSplitOn() ? " across " + sectionsLabel() : " in this range") + ".";
       const ts = timerSetting();
-      if (ts[0] === "range" && !ts[2]) text += " Your timer allows about " + fmtTime(ts[1] / n) + " per verse.";
+      if (ts[0] === "range" && !ts[2] && n > 0) text += " Your timer allows about " + fmtTime(ts[1] / n) + " per verse.";
       el.textContent = text;
       el.className = "";
     }
+    updateStartGate();
     updateTestMinNote();
     updateRankMinNote();   // both minimum-verse rules follow the range
   }
+  function sectionsLabel() { return splitCountValue() + " sections"; }
   $("whole").addEventListener("click", function () {
     const c = num("c1");
     if (idx.verses[c]) { const vs = idx.verses[c]; $("v1").value = vs[0]; $("c2").value = c; $("v2").value = vs[vs.length - 1]; }
     updateRangeMsg(); saveSettings();
   });
 
+  // ---------- split sections: a toggle, a 2–5 drop-down and one From–To pair per split
+  const SPLIT_NOTE = {
+    off: "Turn on Split Sections to practice several stretches at once, like chapter 1 and chapter 3 but not chapter 2.",
+    on: "Each section is its own From–To stretch. Every section must be filled in, and no verse may appear in two sections."
+  };
+  function isSplitOn() { return $("splitSwitch").getAttribute("aria-checked") === "true"; }
+  function splitCountValue() { const n = Number($("splitCount").value); return n >= 2 && n <= 5 ? n : 2; }
+  // build (or rebuild) the section boxes: one numbered From–To row per split
+  function renderSplitSections() {
+    const on = isSplitOn(), n = splitCountValue();
+    $("rangeSingle").hidden = on;
+    $("rangeSections").hidden = !on;
+    $("splitCount").disabled = !on;
+    const box = $("rangeSections");
+    if (!on) { box.textContent = ""; return; }
+    // remember what is already typed, so changing the number of splits doesn't lose it
+    const old = {};
+    for (let k = 1; k <= 5; k++) ["sc1_", "sv1_", "sc2_", "sv2_"].forEach(function (p) { old[p + k] = $(p + k) ? $(p + k).value : ""; });
+    box.textContent = "";
+    for (let k = 1; k <= n; k++) {
+      const row = document.createElement("div"); row.className = "splitrow";
+      const lab = document.createElement("span"); lab.className = "splitnum"; lab.textContent = "Section " + k;
+      row.appendChild(lab);
+      // From [chapter] [verse]   To [chapter] [verse]   Whole chapter
+      [["From", "sc1_", "sv1_"], ["To", "sc2_", "sv2_"]].forEach(function (g) {
+        const gl = document.createElement("span"); gl.className = "splitword"; gl.textContent = g[0];
+        row.appendChild(gl);
+        [[g[1], "Chapter"], [g[2], "Verse"]].forEach(function (f) {
+          const wrap = document.createElement("label"); wrap.className = "field";
+          const txt = document.createElement("span"); txt.textContent = f[1];
+          const inp = document.createElement("input");
+          inp.type = "number"; inp.inputMode = "numeric"; inp.min = "1"; inp.id = f[0] + k;
+          inp.setAttribute("aria-label", "Section " + k + ", " + g[0] + " " + f[1]);
+          inp.value = old[f[0] + k] || "";
+          inp.addEventListener("input", function () { updateRangeMsg(); saveSettings(); });
+          wrap.appendChild(txt); wrap.appendChild(inp);
+          row.appendChild(wrap);
+        });
+      });
+      // "Whole chapter": fills this section with every verse of its From chapter
+      const whole = document.createElement("button"); whole.type = "button"; whole.className = "link";
+      whole.textContent = "Whole chapter";
+      whole.addEventListener("click", function () {
+        const c = num("sc1_" + k);
+        if (idx.verses[c]) { const vs = idx.verses[c]; $("sv1_" + k).value = vs[0]; $("sc2_" + k).value = c; $("sv2_" + k).value = vs[vs.length - 1]; }
+        updateRangeMsg(); saveSettings();
+      });
+      row.appendChild(whole);
+      box.appendChild(row);
+    }
+  }
+  $("splitSwitch").addEventListener("click", function () {
+    $("splitSwitch").setAttribute("aria-checked", isSplitOn() ? "false" : "true");
+    renderSplitSections();
+    $("splitNote").textContent = SPLIT_NOTE[isSplitOn() ? "on" : "off"];
+    updateRangeMsg(); saveSettings();
+  });
+  $("splitCount").addEventListener("change", function () { renderSplitSections(); updateRangeMsg(); saveSettings(); });
+
   // ---------- remembered settings (this device only)
   const OPT_IDS = ["optShuffle", "optCase", "optPunct", "optRetry", "incHelped"];
   const RANGE_IDS = ["c1", "v1", "c2", "v2"];
+  // the split-section boxes are rebuilt on demand, so their values are saved by hand
+  function splitValues() {
+    const o = {};
+    for (let k = 1; k <= 5; k++) ["sc1_", "sv1_", "sc2_", "sv2_"].forEach(function (p) {
+      const el = $(p + k);
+      if (el) o[p + k] = el.value;
+    });
+    return o;
+  }
+  function applySplitValues(o) {
+    Object.keys(o || {}).forEach(function (k) {
+      const el = $(k);
+      if (el && o[k] != null && o[k] !== "") el.value = o[k];
+    });
+  }
   function saveSettings() {
     if (restoring || !mainTimer || !retryTimer) return;
     const o = { main: mainTimer.get(), retry: retryTimer.get() };
@@ -1579,6 +1771,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     o.testMode = isTestMode();
     o.ranked = isRanked();
     o.proto = isPrototyping();
+    o.split = isSplitOn();
+    o.splitCount = $("splitCount").value;
+    o.splitValues = splitValues();
     store.set(SET_KEY, JSON.stringify(o));
   }
   function loadSettings() {
@@ -1592,6 +1787,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (typeof o.testMode === "boolean") $("testModeSwitch").setAttribute("aria-checked", o.testMode ? "true" : "false");
     if (typeof o.ranked === "boolean") $("rankedSwitch").setAttribute("aria-checked", o.ranked ? "true" : "false");
     if (typeof o.proto === "boolean") $("protoSwitch").setAttribute("aria-checked", o.proto ? "true" : "false");
+    if (typeof o.split === "boolean") $("splitSwitch").setAttribute("aria-checked", o.split ? "true" : "false");
+    if (["2", "3", "4", "5"].indexOf(o.splitCount) >= 0) $("splitCount").value = o.splitCount;
+    renderSplitSections();   // builds the boxes first, then the saved values fill them
+    applySplitValues(o.splitValues);
+    $("splitNote").textContent = SPLIT_NOTE[isSplitOn() ? "on" : "off"];
     updateModeNote();
     updateModeToggles();
     updateProtoNote();
@@ -1605,16 +1805,33 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   OPT_IDS.forEach(function (id) { $(id).addEventListener("change", saveSettings); });
 
   // ---------- running a test
+  // Start is only possible while the range (or the sections) are valid; overlaps and
+  // incomplete sections grey it out until they are fixed
+  function updateStartGate() {
+    const b = books.find(function (x) { return x.id === bookId; });
+    const r = readAll();
+    $("start").disabled = !b || !!r.error;
+  }
   function keyFn() { return makeKey($("optCase").checked, $("optPunct").checked); }
   function cur() { return S.queue[S.i]; }
   function verseText() { return verses.get(cur()); }
   function showOnly(id) { ["card", "paused", "done"].forEach(function (x) { $(x).hidden = x !== id; }); }
 
   // tester = true: the verse is shown and another person marks it Correct or Incorrect
+  // a short description of the range or sections, for the run's label and results
+  function rangeLabel() {
+    const all = readAll();
+    if (all.error) return "";
+    if (!all.sections) {
+      const r = readRange();
+      return bookTitle + " " + r.c1 + ":" + r.v1 + "–" + r.c2 + ":" + r.v2;
+    }
+    return bookTitle + " " + all.sections.map(function (s) { return s.c1 + ":" + s.v1 + "–" + s.c2 + ":" + s.v2; }).join(", ");
+  }
   function startRun(tester, recog) {
-    const r = readRange();
+    const r = readAll();
     if (r.error) { updateRangeMsg(); return; }
-    const list = buildRange(idx, r.c1, r.v1, r.c2, r.v2);
+    const list = r.refs;
     const have = list.filter(function (x) { return verses.has(x); });
     if (!have.length) { $("rangeMsg").textContent = "None of these verses are in the loaded file."; $("rangeMsg").className = "err"; return; }
     const err = timerSetting()[2];
@@ -1623,7 +1840,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const ranked = !tester && !recog && isRanked();
     const noRetry = ranked ? false : $("optRetry").checked;   // ranked runs never retry after a mistake
     const skipped = list.length - have.length;
-    const label = bookTitle + " " + r.c1 + ":" + r.v1 + "–" + r.c2 + ":" + r.v2 + " · " + have.length + " verses" +
+    const label = rangeLabel() + " · " + have.length + " verses" +
       (skipped ? " (" + skipped + " missing from file)" : "") + (tester ? " \u00b7 tester" : "") +
       (recog ? " \u00b7 recognition" : "") + (isTestMode() ? " \u00b7 test" : "") + (ranked ? " \u00b7 ranked" : "");
     begin(have, label, mainTimer, tester, recog, ranked, noRetry);
@@ -1653,9 +1870,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   function timeBonus() {
     const ts = mainTimer.setting();
     if (!ts[0] || ts[2]) return 0;                     // no timer, or a bad setting
-    const r = readRange();
-    if (r.error) return 0;
-    const n = buildRange(idx, r.c1, r.v1, r.c2, r.v2).length;
+    const n = currentRefs().length;
     if (!n) return 0;
     const per = ts[1] / n;
     if (per < 30) return 25;
@@ -1697,9 +1912,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   function testRangeTooSmall() {
     // Test Mode needs at least TEST_MIN_VERSES verses in the range; Prototyping lifts the rule
     if (!isTestMode() || isPrototyping()) return false;
-    const r = readRange();
+    const r = readAll();
     if (r.error) return false;
-    return buildRange(idx, r.c1, r.v1, r.c2, r.v2).length < TEST_MIN_VERSES;
+    return r.refs.length < TEST_MIN_VERSES;
   }
   function updateTestMinNote() {
     const el = $("testMinNote");
@@ -1779,15 +1994,15 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
 
   // ---------- verse list: the range's verses on screen, nothing tested
   function showVerseList() {
-    const r = readRange();
+    const r = readAll();
     if (r.error) { updateRangeMsg(); return; }
-    const list = buildRange(idx, r.c1, r.v1, r.c2, r.v2);
+    const list = r.refs;
     const have = list.filter(function (x) { return verses.has(x); });
     if (!have.length) { $("rangeMsg").textContent = "None of these verses are in the loaded file."; $("rangeMsg").className = "err"; return; }
     const random = $("optShuffle").checked;
     const order = random ? shuffle(have) : have;
     const skipped = list.length - have.length;
-    $("vlistLabel").textContent = bookTitle + " " + r.c1 + ":" + r.v1 + "\u2013" + r.c2 + ":" + r.v2;
+    $("vlistLabel").textContent = rangeLabel();
     $("vlistCount").textContent = have.length + (have.length === 1 ? " verse" : " verses") +
       (skipped ? " (" + skipped + " missing from file)" : "");
     $("vlistOrder").textContent = random ? "Random order" : "Bible order";
@@ -2635,15 +2850,32 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       : "No statistics for chapter " + c + " yet \u2014 verses you haven't tested show no bars.";
     renderHighScore();
   }
-  // the highest ranked score ever achieved in the chosen book, saved on this device
+  // the highest ranked score ever achieved in the chosen book, saved on this device,
+  // shown as "Highest / Maximum possible" for that book
   function renderHighScore() {
     const hs = loadHighScores();
     const b = books.find(function (x) { return x.id === $("anaBook").value; });
     const v = b ? hs[b.id] : null;
+    // verses in the book, straight from its text
+    const ix = b ? bookIndex(parseText(b.text)) : null;
+    let n = 0;
+    if (ix) ix.chapters.forEach(function (c) { n += ix.verses[c].length; });
+    const max = b ? maxRankedScore(n) : 0;
+    const mastered = b && typeof v === "number" && v >= max;
     $("anaHigh").textContent = (typeof v === "number" && v > 0) ? v + " points" : "\u2014";
-    $("anaHighNote").textContent = (typeof v === "number" && v > 0)
-      ? "Your best ranked run in " + b.title + " so far. It is saved on this device."
-      : "No ranked runs scored in " + (b ? b.title : "this book") + " yet. Play a ranked run to set your first score.";
+    $("anaMax").textContent = b ? max + " points" : "\u2014";
+    $("anaMastered").hidden = !mastered;
+    if (mastered) $("anaMastered").textContent = "You've mastered the book of " + b.title + "!";
+    $("anaHighNote").textContent = !b
+      ? "Add a book in Settings \u2192 Text to see its highest ranked score."
+      : mastered
+        ? "Your best ranked run matches the maximum possible score for " + b.title +
+          " \u2014 every verse correct in the hardest challenge, with all the bonuses. It is saved on this device."
+        : typeof v === "number" && v > 0
+          ? "Your best ranked run in " + b.title + " so far. The maximum possible score is " + max +
+            " points: every verse correct in one flawless ranked Test Mode run in random order, earning all the bonuses. It is saved on this device."
+          : "No ranked runs scored in " + b.title + " yet. The maximum possible score is " + max +
+            " points: every verse correct in one flawless ranked Test Mode run in random order, earning all the bonuses. Play a ranked run to set your first score.";
   }
   $("anaBook").addEventListener("change", function () { fillAnaChapters(); drawAnalytics(); });
   $("anaChapter").addEventListener("change", drawAnalytics);
@@ -2783,9 +3015,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   // Ranked needs at least 10 verses in the range, like Test Mode; Prototyping lifts the rule
   function rankRangeTooSmall() {
     if (!isRanked() || isPrototyping()) return false;
-    const r = readRange();
+    const r = readAll();
     if (r.error) return false;
-    return buildRange(idx, r.c1, r.v1, r.c2, r.v2).length < TEST_MIN_VERSES;
+    return r.refs.length < TEST_MIN_VERSES;
   }
   function updateRankMinNote() {
     const el = $("rankMinNote");
@@ -2843,125 +3075,223 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (document.hidden && S && !$("session").hidden && !$("card").hidden) pause();
   });
 
-  // ---------- guide: a step-by-step tour of the main features
-  // Each step: kicker, title, body (HTML), demo (a small picture made from the app's own styles).
+  // ---------- guide: a topic menu (like Settings) with a short tour inside each topic
+  // GUIDE_TOPICS: the menu buttons. GUIDE: the steps, in order; each says which topic it belongs to (tp).
+  const GUIDE_TOPICS = [
+    { id: "start",   t: "Getting started",          sub: "What the app does" },
+    { id: "books",   t: "Your books",               sub: "Add Bible text from a PDF or text file" },
+    { id: "range",   t: "Book, range and options",  sub: "Choose what to practice and how" },
+    { id: "practice",t: "Practice",               sub: "Answering, hints, timers and pause" },
+    { id: "modes",   t: "Other modes",              sub: "Recognition, testing with a person, verse list" },
+    { id: "ranked",  t: "Ranked",                   sub: "Play for points" },
+    { id: "settings",t: "Settings",                 sub: "Themes, fonts, analytics and admin" }
+  ];
   const GUIDE = [
-    { k: "Welcome", t: "Learn Scripture word for word",
-      b: "<p>Scripture Memory tests you on a passage one verse at a time and marks every word. This guide takes a couple of minutes. Use <strong>Next</strong> and <strong>Back</strong>, or tap a numbered dot to jump to a step.</p>" +
-         "<ul><li><strong>Guide</strong> opens this walkthrough again at any time.</li><li><strong>Settings</strong> holds your books and colour theme.</li><li><strong>&larr; Main menu</strong> always takes you back to the start.</li></ul>",
-      d: '<span class="demo-label">At the top of the main menu</span><div class="fk-row"><span class="fk">Guide</span><span class="fk">Settings</span><span class="fk menu">&larr; Main menu</span></div>' },
-    { k: "Your text", t: "Add your Bible text",
+    // Getting started
+    { tp: "start", k: "Welcome", t: "Learn Scripture word for word",
+      b: "<p>Scripture Memory tests you on a passage one verse at a time and marks every word.</p>" +
+         "<ul><li><strong>Type or speak</strong> each verse from memory, and see exactly how you did, word by word.</li>" +
+         "<li><strong>Mistakes are collected</strong> and can be retried at the end of the run.</li>" +
+         "<li>Several ways to run a range: plain practice, <strong>Test Mode</strong>, <strong>Ranked</strong> for points, and three extra modes.</li></ul>" +
+         "<p>Press <strong>Guide</strong> on the main menu to open this guide again at any time, and pick a topic from the list.</p>",
+      d: '<span class="demo-label">At the top of the main menu</span><div class="fk-row"><span class="fk">Guide</span><span class="fk">Settings</span></div>' },
+    // Your books
+    { tp: "books", k: "Your text", t: "Add your Bible text",
       b: "<p>Go to <strong>Settings &rarr; Text</strong>. Type a <strong>book title</strong>, choose a <strong>PDF</strong> of the book (or a prepared text file), then press <strong>Add book</strong>. You can add as many books as you like.</p>" +
-         "<ul><li>From a PDF, the app reads the verses out for you, using the chapter numbers (large numbers or \u201cChapter 3\u201d headings) and the small verse numbers.</li><li>A text file needs one verse per line, starting with its chapter and verse: <code>C1V1 - ...</code>.</li><li>Your books stay on this device and are never uploaded.</li><li>You can rename or remove a book from the list on the same page.</li></ul>" +
+         "<ul><li>From a PDF, the app reads the verses out for you, using the chapter numbers (large numbers or &ldquo;Chapter 3&rdquo; headings) and the small verse numbers.</li>" +
+         "<li>PDFs work when chapter numbers are printed large and verse numbers small, as in most Bibles.</li>" +
+         "<li>For a journal or Bible PDF with several books, type the book's title first, so the app reads only that book's pages.</li>" +
+         "<li>A text file needs one verse per line, starting with its chapter and verse: <code>C1V1 - ...</code>.</li>" +
+         "<li>Adding a book with the same title replaces its text. You can rename or remove books from the list on the same page.</li>" +
+         "<li>Your books stay on this device and are never uploaded.</li></ul>" +
          '<p><button type="button" class="link" data-go="text">Open Settings &rarr; Text</button></p>',
       d: '<span class="demo-label">Settings &rarr; Text</span><span class="fk field">Romans</span><div class="fk-row"><span class="fk">Choose a PDF</span><span class="fk primary">Add book</span></div>' },
-    { k: "Book and range", t: "Choose a book and a range",
+    // Book, range and options
+    { tp: "range", k: "Book and range", t: "Choose a book and a range",
       b: "<p>On the main menu, pick a book from the <strong>Book</strong> drop-down. Its title shows at the top of the page.</p>" +
-         "<ul><li>Set <strong>From</strong> and <strong>To</strong> chapter and verse. The app checks them against your book and tells you how many verses are in the range.</li><li><strong>Use the whole of the From chapter</strong> fills in a full chapter for you.</li></ul>",
-      d: '<span class="demo-label">Range</span><div class="fk-row"><strong>From</strong><span class="fk">1</span>:<span class="fk">1</span><strong>To</strong><span class="fk">1</span>:<span class="fk">7</span></div><span class="note">7 verses in this range.</span>' },
-    { k: "Options", t: "Set your options",
-      b: "<ul><li><strong>Random order</strong> shuffles the verses. Untick it to go in Bible order.</li><li><strong>Ignore capital letters</strong> and <strong>Ignore punctuation</strong> make the marking more forgiving. Tick both when you speak your answers.</li><li><strong>Let me retry after a mistake</strong> keeps you on a verse until you get it right. After a mistake you see the comparison; <strong>Try again</strong> then clears it away for a fresh attempt at the same verse. Otherwise the run moves on and saves the verse for later.</li></ul>" +
+         "<ul><li>Set <strong>From</strong> and <strong>To</strong> chapter and verse. The app checks them against your book and tells you how many verses are in the range.</li>" +
+         "<li><strong>Use the whole of the From chapter</strong> fills in a full chapter for you.</li>" +
+         "<li><strong>Split Sections</strong> lets you practice several stretches at once, like chapter 1 and chapter 3 but not chapter 2. Turn the switch on, choose how many sections you want (2 to 5), and fill in each section's From and To boxes. Every section must be filled in, and no verse may appear in two sections &mdash; a red message appears underneath if sections overlap, and <strong>Start</strong> stays greyed out until it's fixed.</li></ul>",
+      d: '<span class="demo-label">Range</span><div class="fk-row"><strong>From</strong><span class="fk">1</span>:<span class="fk">1</span><strong>To</strong><span class="fk">1</span>:<span class="fk">7</span></div><span class="note">7 verses in this range.</span><div class="fk-row"><span class="switch" aria-checked="true"><span class="knob"></span></span><strong>Split Sections</strong><span class="fk">Splits: 2</span></div><div class="fk-row"><span class="fk field">Section 1: 1:1&ndash;1:7</span><span class="fk field">Section 2: 1:8&ndash;1:10</span></div><span class="note">10 verses across 2 sections.</span>' },
+    { tp: "range", k: "Options", t: "Set your options",
+      b: "<ul><li><strong>Random order</strong> shuffles the verses. Untick it to go in Bible order.</li>" +
+         "<li><strong>Ignore capital letters</strong> and <strong>Ignore punctuation</strong> make the marking more forgiving. Tick both when you speak your answers.</li>" +
+         "<li><strong>Let me retry after a mistake</strong> keeps you on a verse until you get it right. After a mistake you see the comparison; <strong>Try again</strong> then clears it away for a fresh attempt at the same verse. Otherwise the run moves on and saves the verse for later.</li></ul>" +
          "<p>Your options are remembered for next time.</p>" },
-    { k: "Answering", t: "Type or speak each verse",
+    { tp: "range", k: "Practice or Test", t: "Choose how the run is recorded",
+      b: "<p>Under the mode drop-down, the first switch chooses between <strong>Practice Mode</strong> and <strong>Test Mode</strong>.</p>" +
+         "<ul><li><strong>Practice Mode</strong> is for learning and many repetitions. Your statistics are not tracked.</li>" +
+         "<li><strong>Test Mode</strong> is to see if you really know your verses. Your statistics are tracked, verse by verse, and shown in Settings &rarr; Analytics.</li>" +
+         "<li>Test Mode needs at least <strong>10 verses</strong> in the range. It runs once through: no hints, no pause, and a wrong answer moves on to the next verse.</li></ul>" +
+         '<p><button type="button" class="link" data-go="analytics">See your statistics in Analytics</button></p>' },
+    // Practice
+    { tp: "practice", k: "Answering", t: "Type or speak each verse",
       b: "<p>Press <strong>Start</strong>. You'll see a reference, like <em>1:3</em>. Type the verse, or tap the microphone on your keyboard and say it. Then press <strong>Check</strong> or Return.</p>" +
-         "<ul><li>If it's not quite right, you'll see a comparison: <strong>highlighted</strong> words are what the verse has, <strong>struck-through</strong> words are extra ones you typed.</li><li><strong>Show verse</strong> reveals it if you're stuck. It goes on your practice list.</li><li>Press <strong>Next verse</strong> (or Return again) to carry on.</li></ul>",
+         "<ul><li>If it's not quite right, you'll see a comparison: <strong>highlighted</strong> words are what the verse has, <strong>struck-through</strong> words are extra ones you typed.</li>" +
+         "<li><strong>Show verse</strong> reveals it if you're stuck. It goes on your practice list.</li>" +
+         "<li>Press <strong>Next verse</strong> (or Return again) to carry on.</li></ul>" +
+         "<p>Speaking your answers: on iPhone, tap the microphone on the keyboard. On Windows press Win + H; on a Mac use Dictation (press Fn twice).</p>",
       d: '<span class="demo-label">A correction</span><div class="diff">the <span class="miss">quick</span> brown fox <span class="extra">swiftly</span> jumps</div><div class="fk-row"><span class="fk primary">Next verse</span></div>' },
-    { k: "Hints", t: "Two kinds of hint",
-      b: "<ul><li><strong>Hint</strong> reveals the verse's opening words, one more each time.</li><li><strong>Context hint</strong> reveals the verse's key words, one more each time. It skips little words like <em>the</em>, <em>and</em>, <em>for</em> and <em>therefore</em>, and shows them on their own line.</li></ul>" +
-         "<p>Either hint still lets you get the verse right, but it counts as <em>right with help</em> rather than right first try.</p>",
+    { tp: "practice", k: "Hints", t: "Two kinds of hint",
+      b: "<ul><li><strong>Hint</strong> reveals the verse's opening words, one more each time.</li>" +
+         "<li><strong>Context hint</strong> reveals the verse's key words, one more each time. It skips little words like <em>the</em>, <em>and</em>, <em>for</em> and <em>therefore</em>, and shows them on their own line.</li></ul>" +
+         "<p>Either hint still lets you get the verse right, but it counts as <em>right with help</em> rather than right first try. In Test Mode hints are not available.</p>",
       d: '<div class="fk-row"><span class="fk primary">Check</span><span class="fk">Hint</span><span class="fk">Context hint</span></div><div class="hintline">The quick brown &hellip;</div><div class="ctxline">Key words: fox &middot; jumps &hellip;</div>' },
-    { k: "Timers", t: "Race the clock (optional)",
+    { tp: "practice", k: "Timers", t: "Race the clock (optional)",
       b: "<p>Tick <strong>Use a countdown timer</strong> on the main menu, set the time, and use the switch to choose what it covers:</p>" +
-         "<ul><li><strong>Whole range</strong>: one clock for the run. When it runs out, verses you didn't reach go on the practice list.</li><li><strong>Each verse</strong>: a fresh clock for every verse. When it runs out, what you've typed is marked.</li></ul>" +
+         "<ul><li><strong>Whole range</strong>: one clock for the run. When it runs out, verses you didn't reach go on the practice list.</li>" +
+         "<li><strong>Each verse</strong>: a fresh clock for every verse. When it runs out, what you've typed is marked.</li></ul>" +
          "<p>The clock stops while you read each result. Retries have their own timer on the results screen.</p>",
       d: '<div class="fk-row"><span class="sw-word">Whole range</span><span class="switch" aria-checked="true"><span class="knob"></span></span><span class="sw-word chosen">Each verse</span></div><span class="clock">This verse 0:45</span>' },
-    { k: "Pause", t: "Pause when you need to",
+    { tp: "practice", k: "Pause", t: "Pause when you need to",
       b: "<p>Press <strong>Pause</strong> (or Esc on a keyboard) at any time. To keep things fair, the verse is hidden and what you typed is cleared. In random order the verses still to come are shuffled again; in Bible order they stay in order. The clock stops too.</p>" +
-         "<p>Switching to another app or locking your phone pauses automatically. Press <strong>Resume</strong> to carry on.</p>",
+         "<p>Switching to another app or locking your phone pauses automatically. Press <strong>Resume</strong> to carry on.</p>" +
+         "<p>Test Mode has no pause at all.</p>",
       d: '<div class="fk-row"><span class="fk">Pause</span><span>&rarr;</span><span class="fk primary">Resume</span></div>' },
-    { k: "Recognition", t: "Name the chapter and verse",
+    { tp: "practice", k: "Results", t: "Results and retries",
+      b: "<p>At the end you'll see how many verses were right first try, right with help, and wrong, followed by a list of the verses to work on.</p>" +
+         "<ul><li><strong>Retry</strong> tests just the verses you missed. Tick <em>Also retry verses I got right with help</em> to include those too. Retrying leaves Test Mode and runs in Practice Mode.</li>" +
+         "<li><strong>Same range, new order</strong> runs the whole range again.</li>" +
+         "<li><strong>Main menu</strong> goes back to the main menu.</li></ul>",
+      d: '<div class="tally"><div class="g"><b>5</b><span>right first try</span></div><div><b>1</b><span>with help</span></div><div class="b"><b>1</b><span>wrong</span></div></div>' },
+    // Other modes
+    { tp: "modes", k: "Recognition", t: "Name the chapter and verse",
       b: "<p>Choose <strong>Verse Recognition</strong> in the mode drop-down, then press <strong>Start</strong>. Each verse is shown in full, and you find where it comes from.</p>" +
          "<ul><li>Swipe the <strong>Chapter</strong> and <strong>Verse</strong> wheels, or tap a number, then press <strong>Check</strong>.</li>" +
          "<li>The wheels only go as far as the book's last chapter and that chapter's last verse, worked out from your text.</li>" +
          "<li>If you're wrong you'll see the right reference, and whether you had the right chapter. <strong>Show answer</strong> reveals it if you're stuck.</li></ul>",
       d: '<div class="fk-row"><span class="fk field">Mode: Verse Recognition</span><span class="fk primary">Start</span></div><div class="fk-row"><span class="fk field">Chapter 8</span><span class="fk field">Verse 28</span><span class="fk primary">Check</span></div>' },
-    { k: "Verse list", t: "List the references",
+    { tp: "modes", k: "Testing with someone", t: "Test with another person",
+      b: "<p>Choose <strong>Testing with a person</strong> in the mode drop-down and press <strong>Start</strong>. Each verse is shown on screen for someone else to follow while you say it aloud.</p>" +
+         "<ul><li>They press <strong>Correct</strong> or <strong>Incorrect</strong>, and the next verse comes up straight away.</li><li><strong>Undo last</strong> fixes a mis-tap.</li>" +
+         "<li>Incorrect verses go on the retry list. Timers and Pause work the same way.</li></ul>",
+      d: '<div class="fk-row"><span class="fk field">Mode: Testing with a person</span><span class="fk primary">Start</span></div><div class="fk-row"><span class="fk good">Correct</span><span class="fk bad">Incorrect</span><span class="fk">Undo last</span></div>' },
+    { tp: "modes", k: "Verse list", t: "List the references",
       b: "<p>Choose <strong>Verse List</strong> in the mode drop-down and press <strong>Start</strong> to see the chapter and verse of every verse in your range listed on screen. Only the references are shown, not the words, and nothing is tested.</p>" +
          "<ul><li>The list follows <strong>Random order</strong>: ticked, the verses are shuffled; unticked, they're in Bible order.</li><li>Scroll inside the box to see them all. <strong>Main menu</strong> takes you back.</li></ul>",
       d: '<div class="fk-row"><span class="fk field">Mode: Verse List</span><span class="fk primary">Start</span></div>' },
-    { k: "Ranked", t: "Play for points",
+    // Ranked: overview, then the points in each mode
+    { tp: "ranked", k: "Ranked", t: "Play for points",
       b: "<p>Flip the <strong>Casual</strong> switch to <strong>Ranked</strong> to turn your Type/Voice runs into a scored game. Ranked needs at least 10 verses in the range, runs once through with no retries, and ends on its own results screen.</p>" +
-         "<ul><li><strong>100 points</strong> for every verse you type correctly (<strong>200</strong> in Test Mode).</li>" +
-         "<li>A wrong verse costs points based on how much of it was wrong or missing, rounded up.</li>" +
-         "<li>Hints and context hints cost 25 and 75 points, and a pause costs 50.</li>" +
-         "<li>Finish with no mistakes at all and you earn a bonus on every verse.</li>" +
-         "<li>A fast timer setting adds a bonus to every correct verse.</li>" +
-         "<li>Playing in <strong>random order</strong> adds a 20% bonus to the final score.</li></ul>" +
+         "<ul><li>Your live score shows during the run, and the results screen shows the points you earned, the correct and incorrect tallies, and the list of the incorrect verses.</li>" +
+         "<li>Your <strong>highest ranked score for each book</strong> is kept in Settings &rarr; Analytics, in the <em>Ranked mode</em> section. A later run only replaces it if it scores higher.</li>" +
+         "<li><em>Delete my stats</em> in Analytics also wipes your high scores.</li></ul>" +
+         "<p>Both Ranked and Test Mode are the hardest setting: no hints in Test Mode, one pass only, and every verse counts. Finish a whole range without a single mistake and you have mastered it. The next two pages show the points in each mode.</p>" +
          "<p>Ranked does nothing in the other modes.</p>",
       d: '<div class="fk-row"><span class="sw-word">Casual</span><span class="switch" aria-checked="true"><span class="knob"></span></span><span class="sw-word chosen">Ranked</span></div><span class="clock">10 clean &middot; 1 with help &middot; 0 wrong &middot; 1050 points</span>' },
-    { k: "Testing with someone", t: "Test with another person",
-      b: "<p>Choose <strong>Testing with a person</strong> in the mode drop-down and press <strong>Start</strong>. Each verse is shown on screen for someone else to follow while you say it aloud.</p>" +
-         "<ul><li>They press <strong>Correct</strong> or <strong>Incorrect</strong>, and the next verse comes up straight away.</li><li><strong>Undo last</strong> fixes a mis-tap.</li><li>Incorrect verses go on the retry list. Timers and Pause work the same way.</li></ul>",
-      d: '<div class="fk-row"><span class="fk field">Mode: Testing with a person</span><span class="fk primary">Start</span></div><div class="fk-row"><span class="fk good">Correct</span><span class="fk bad">Incorrect</span><span class="fk">Undo last</span></div>' },
-    { k: "Results", t: "Results and retries",
-      b: "<p>At the end you'll see how many verses were right first try, right with help, and wrong, followed by a list of the verses to work on.</p>" +
-         "<ul><li><strong>Retry</strong> tests just the verses you missed. Tick <em>Also retry verses I got right with help</em> to include those too. Retrying leaves Test Mode and runs in Practice Mode.</li><li><strong>Same range, new order</strong> runs the whole range again.</li><li><strong>Main menu</strong> goes back to the main menu.</li></ul>",
-      d: '<div class="tally"><div class="g"><b>5</b><span>right first try</span></div><div><b>1</b><span>with help</span></div><div class="b"><b>1</b><span>wrong</span></div></div>' },
-    { k: "Themes", t: "Make it yours",
+    { tp: "ranked", k: "Ranked practice", t: "Points in Practice Mode",
+      b: "<p>Practice Mode ranked runs are for learning the passage under pressure. Here is how the points work:</p>" +
+         "<ul><li><strong>100 points</strong> for every verse you type correctly.</li>" +
+         "<li>A wrong verse costs points based on how much of it was wrong or missing, rounded up.</li>" +
+         "<li>Hints cost 25 points and context hints 75. A pause costs 50.</li>" +
+         "<li>Finish with no mistakes at all and you earn a <strong>100-point bonus on every verse</strong>.</li>" +
+         "<li>A fast timer setting adds a bonus to every correct verse: under 30 seconds per verse earns +25, over 30 up to 45 earns +10.</li>" +
+         "<li>Playing in <strong>random order</strong> adds a 20% bonus to the final score.</li></ul>" +
+         "<p>Hints are available in ranked practice, but each one you use counts as <em>right with help</em>, so a flawless run is out of reach once you have used one.</p>",
+      d: '<span class="demo-label">A perfect 10-verse practice run</span><div class="fk-row"><span class="fk">10 &times; 100</span><span class="fk">flawless bonus 10 &times; 100</span><span class="fk primary">2000 points</span></div>' },
+    { tp: "ranked", k: "Ranked test", t: "Points in Test Mode",
+      b: "<p>Test Mode ranked runs are the hardest setting in the app: no hints, no pause, one pass only, and a wrong answer moves straight on. The stakes are higher:</p>" +
+         "<ul><li><strong>200 points</strong> for every verse you type correctly.</li>" +
+         "<li>A wrong verse costs a flat <strong>200 points</strong>.</li>" +
+         "<li>Finish with no mistakes at all and you earn a <strong>300-point bonus on every verse</strong>, on top of the 200 for the verse itself.</li>" +
+         "<li>The same time bonuses and the 20% random-order bonus apply.</li></ul>" +
+         "<p>A perfect 10-verse Test Mode run is worth 5000 points &mdash; and it is proof you have the whole passage by heart.</p>",
+      d: '<span class="demo-label">A perfect 10-verse test run</span><div class="fk-row"><span class="fk">10 &times; 200</span><span class="fk">flawless bonus 10 &times; 300</span><span class="fk primary">5000 points</span></div>' },
+    // Settings
+    { tp: "settings", k: "Themes", t: "Make it yours",
       b: "<p>In <strong>Settings &rarr; Fonts</strong>, slide the text size from Small to Largest and pick from nine easy-to-read fonts.</p>" +
          "<p>In <strong>Settings &rarr; Theme</strong>, choose a colour style: <strong>Normal</strong> (Automatic, Light, Dark, Cool or Warm paper), <strong>High contrast</strong>, or <strong>Colourful</strong> pastels.</p>" +
          "<p>On iPhone, open the app in Safari and use <strong>Share &rarr; Add to Home Screen</strong>. It then opens full screen like an app and works offline.</p>" +
-         '<p><button type="button" class="link" data-go="theme">Open Settings &rarr; Theme</button></p>' }
+         '<p><button type="button" class="link" data-go="theme">Open Settings &rarr; Theme</button></p>' },
+    { tp: "settings", k: "Analytics", t: "See how you're doing",
+      b: "<p>Settings &rarr; <strong>Analytics</strong> shows the percentage of verses you got right in Test Mode, for each verse of a chapter. Pick a book and a chapter to see the chart.</p>" +
+         "<ul><li>The <strong>Ranked mode</strong> section shows your highest ranked score for each book as <em>highest / maximum possible</em>. The maximum is the true top score for that book&mdash;every verse correct in one flawless ranked Test Mode run in random order, earning all the bonuses (600 points per verse)&mdash;so it differs from book to book. Reach it and Analytics says <strong>you've mastered the book</strong>.</li>" +
+         "<li><em>Delete my stats</em> clears everything: use the switch, then press <strong>Confirm delete</strong>.</li></ul>" +
+         '<p><button type="button" class="link" data-go="analytics">Open Settings &rarr; Analytics</button></p>' },
+    { tp: "settings", k: "Admin", t: "Prototyping (for builders)",
+      b: "<p>Settings &rarr; <strong>Admin</strong> holds tools for building and testing the app. The <strong>Prototyping</strong> switch lifts the 10-verse minimum for both Test Mode and Ranked mode, so small ranges can be tried out without a ten-verse run.</p>" +
+         "<p>Everything else works the same. Turn Prototyping off when you're done.</p>" +
+         '<p><button type="button" class="link" data-go="admin">Open Settings &rarr; Admin</button></p>' }
   ];
-  let gStep = 0;
+  let gTopic = null, gStep = 0;
 
-  function showGuide(step) {
+  function showGuide(topicId) {
     stopTick();
     if (S) S.deadline = null;
     store.set(GUIDE_SEEN_KEY, "1");
     showScreen("guide");
-    renderGuide(step || 0);
+    if (topicId && GUIDE.some(function (g) { return g.tp === topicId; })) showGuideTopic(topicId);
+    else showGuideMenu();
   }
+  // the topic menu: every button goes to the first step of its topic
+  function showGuideMenu() {
+    gTopic = null;
+    const list = $("guideNavList");
+    list.textContent = "";
+    GUIDE_TOPICS.forEach(function (tp) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "nav-btn";
+      const nm = document.createElement("span"); nm.textContent = tp.t;
+      const sub = document.createElement("span"); sub.className = "nav-sub"; sub.textContent = tp.sub;
+      b.appendChild(nm); b.appendChild(sub);
+      b.addEventListener("click", function () { showGuideTopic(tp.id); });
+      list.appendChild(b);
+    });
+    $("guidePane").hidden = true;
+    window.scrollTo(0, 0);
+    $("guideMenu").focus({ preventScroll: true });
+  }
+  function showGuideTopic(topicId) {
+    gTopic = topicId;
+    $("guidePane").hidden = false;
+    // on phones the menu sits above the pane: bring the new step into view
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      $("guidePane").scrollIntoView({ block: "start" });
+    }
+    const nav = $("guideNavList");
+    Array.prototype.forEach.call(nav.children, function (b, n) {
+      if (GUIDE_TOPICS[n].id === topicId) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+    renderGuide(GUIDE.findIndex(function (g) { return g.tp === topicId; }));
+  }
+  // the steps of one topic. Multi-step topics show "Step x of y" with Back disabled on
+  // the first step and Next disabled on the last. Single-step topics are just a page of
+  // instructions: no counter and no Back/Next buttons.
   function renderGuide(i) {
     gStep = Math.max(0, Math.min(GUIDE.length - 1, i));
     const g = GUIDE[gStep];
-    $("guideCount").textContent = "Step " + (gStep + 1) + " of " + GUIDE.length;
-    $("guideKicker").textContent = g.k;
+    const tp = GUIDE_TOPICS.find(function (x) { return x.id === g.tp; });
+    $("guideKicker").textContent = tp.t;
     $("guideTitle").textContent = g.t;
     $("guideBody").innerHTML = g.b;
     $("guideDemo").innerHTML = g.d || "";
-    $("guideBack").disabled = gStep === 0;
-    $("guideNext").textContent = gStep === GUIDE.length - 1 ? (books.length ? "Start practising" : "Add your first book") : "Next";
-    const dots = $("guideDots");
-    dots.textContent = "";
-    GUIDE.forEach(function (_, n) {
-      const d = document.createElement("button");
-      d.type = "button"; d.className = "dot"; d.textContent = n + 1;
-      d.setAttribute("aria-label", "Step " + (n + 1) + ": " + GUIDE[n].t);
-      if (n === gStep) d.setAttribute("aria-current", "step");
-      d.addEventListener("click", function () { renderGuide(n); });
-      dots.appendChild(d);
-    });
-    window.scrollTo(0, 0);
+    // where this step sits inside its topic
+    const idxs = GUIDE.reduce(function (a, x, n) { if (x.tp === g.tp) a.push(n); return a; }, []);
+    const pos = idxs.indexOf(gStep);
+    const single = idxs.length === 1;
+    $("guideCount").hidden = single;
+    $("guideNav").hidden = single;
+    $("guideCount").textContent = "Step " + (pos + 1) + " of " + idxs.length;
+    $("guideBack").disabled = pos === 0;
+    $("guideNext").disabled = pos === idxs.length - 1;
+    // keep the top of the page in view on desktop; on phones, where the menu
+    // sits above the pane, show the step itself rather than the menu
+    if (window.matchMedia("(max-width: 640px)").matches) $("guidePane").scrollIntoView({ block: "start" });
+    else window.scrollTo(0, 0);
     $("guideTitle").focus({ preventScroll: true });
   }
-  $("guideBack").addEventListener("click", function () { renderGuide(gStep - 1); });
-  $("guideNext").addEventListener("click", function () {
-    if (gStep < GUIDE.length - 1) renderGuide(gStep + 1);
-    else if (books.length) showSetup();
-    else showSettings("text");
-  });
+  $("guideBack").addEventListener("click", function () { if (!$("guideBack").disabled) renderGuide(gStep - 1); });
+  $("guideNext").addEventListener("click", function () { if (!$("guideNext").disabled) renderGuide(gStep + 1); });
   // links inside a step ("Open Settings > Text")
   $("guideBody").addEventListener("click", function (e) {
     const go = e.target && e.target.dataset && e.target.dataset.go;
     if (go) showSettings(go);
   });
   $("guideMenu").addEventListener("click", function () { showSetup(); });
-  $("openGuide").addEventListener("click", function () { showGuide(0); });
-  $("newTipGo").addEventListener("click", function () { showGuide(0); });
-  $("newTipHide").addEventListener("click", function () { store.set(GUIDE_SEEN_KEY, "1"); $("newTip").hidden = true; });
-
-  // ---------- start up
+  $("openGuide").addEventListener("click", function () { showGuide(); });
+  $("newTipGo").addEventListener("click", function () { showGuide(); });
+  $("newTipHide").addEventListener("click", function () { store.set(GUIDE_SEEN_KEY, "1"); $("newTip").hidden = true; });  // ---------- start up
   mainTimer = makeTimer($("mainTimerHost"), "mt", "Timer", TIMER_HELP, function () { updateRangeMsg(); saveSettings(); });
   retryTimer = makeTimer($("retryTimerHost"), "rt", "Retry timer", RETRY_TIMER_HELP, saveSettings);
   loadSettings();
@@ -2972,6 +3302,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   updateTestMinNote();
   updateRankMinNote();
   $("newTip").hidden = !!store.get(GUIDE_SEEN_KEY);
+  $("splitNote").textContent = SPLIT_NOTE[isSplitOn() ? "on" : "off"];
+  updateStartGate();
 
   // test hook (harmless): lets an automated check read the current verse reference
   window.__sm = { state: function () { return S; }, books: function () { return books; }, guideStep: function () { return gStep; },
