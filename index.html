@@ -354,7 +354,8 @@ input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
   font-variant-numeric: tabular-nums; overflow: hidden; }
 .chart-xaxis.dense { padding-bottom: 2.4em; }
 .chart-xaxis.dense span { transform: rotate(-55deg); white-space: nowrap; }
-.chart-xtitle { text-align: center; font-weight: 700; color: var(--muted); font-size: 0.9rem; margin: 4px 0 0; }
+/* sits in the plot's grid column, so "Verse" is centred under the graph window itself */
+.chart-xtitle { grid-column: 3; grid-row: 2; text-align: center; font-weight: 700; color: var(--muted); font-size: 0.9rem; margin: 4px 0 0; }
 .delerow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 </style>
 <script>
@@ -616,8 +617,8 @@ applyFonts(readFonts());
                 <div class="chart-plot" id="anaPlot"></div>
                 <div class="chart-xaxis" id="anaXAxis"></div>
               </div>
+              <p class="chart-xtitle">Verse</p>
             </div>
-            <p class="chart-xtitle">Verse</p>
           </div>
           <p class="note" id="anaNote"></p>
         </section>
