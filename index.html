@@ -1074,13 +1074,17 @@ function keyWords(text) {
   return out;
 }
 
-// The highest score a ranked run can possibly earn in a book: the true maximum of the
-// ranked rules in Test Mode (the hardest setting), a perfect run, in random order.
-// Per verse: 200 correct + 300 flawless-run bonus = 500, then the 20% random-order
-// bonus multiplies the total: 500 × 1.2 = 600 per verse. N = verses in the book.
-// (The time bonus cannot raise this: the app's perfect-run maths is 200×N + 300×N,
-// then ×1.2 for random order — verified against a real perfect run in test/rankedmax.mjs.)
+// The highest score a ranked run can possibly earn in a book: the true maximum across
+// all ranked modes — the ranked rules in Test Mode (the hardest setting), a perfect run,
+// in random order. Per verse: 100 correct + 150 flawless-run bonus = 250 for a ranked
+// recognition run (100 + 150 = 250), then the 20% random-order bonus multiplies the
+// total: 250 × 1.2 = 300 per verse. N = verses in the book.
+// (The time bonus cannot raise this: the app's perfect-run maths is 100×N + 150×N,
+// then ×1.2 for random order — verified against real perfect runs in test/recogrank.mjs.)
 function maxRankedScore(n) {
+  return Math.round(n * (100 + 150) * 1.2);
+}
+function maxTypeRankedScore(n) {
   return Math.round(n * (200 + 300) * 1.2);
 }
 
@@ -1662,6 +1666,15 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const r = readAll();
     return r.error ? [] : r.refs;
   }
+  // Ranked Verse Recognition is on when the Ranked switch is on and the mode is
+  // recognition; the scoring rules (50/100 per verse, 15s/30s time bands) follow it.
+  // Ranked tester runs keep the 15s/30s time bands too (testerRanked), while the
+  // points are the Type/Voice ones.
+  let recogRanked = false, testerRanked = false;
+  function updateRecogRanked() {
+    recogRanked = $("modeSel").value === "recog" && isRanked();
+    testerRanked = $("modeSel").value === "tester" && isRanked();
+  }
   function timerSetting() { return mainTimer ? mainTimer.setting() : [null, 0, ""]; }
   function updateRangeMsg() {
     const r = readAll(), el = $("rangeMsg");
@@ -1836,8 +1849,12 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (!have.length) { $("rangeMsg").textContent = "None of these verses are in the loaded file."; $("rangeMsg").className = "err"; return; }
     const err = timerSetting()[2];
     if (err) { mainTimer.msg.textContent = err; mainTimer.msg.className = "note err"; return; }
-    // Ranked: one pass through the range, no retries, and the result ends on its own screen
-    const ranked = !tester && !recog && isRanked();
+    // Ranked: one pass through the range, no retries, and the result ends on its own screen.
+    // Verse Recognition is ranked too, with its own points (50/100 per verse) and a
+    // whole-range flawless bonus (150 per verse in the range in Test Mode).
+    // Testing with a person is ranked on the Type/Voice points, but its own time bands
+    // (under 15 seconds a verse +25, 15 up to 30 seconds +10).
+    const ranked = isRanked();
     const noRetry = ranked ? false : $("optRetry").checked;   // ranked runs never retry after a mistake
     const skipped = list.length - have.length;
     const label = rangeLabel() + " · " + have.length + " verses" +
@@ -1850,12 +1867,13 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     off: "Practice mode is used for practice and designed for many repetitions. Your statistics are not tracked.",
     on: "Test mode is used to see if you really know your verses! Your statistics are tracked."
   };
-  // Ranked: the points system. It only scores a Type/Voice run; in the other modes the toggle does nothing.
+  // Ranked: the points system. It scores Type/Voice, Verse Recognition and Testing with
+  // a person runs; in Verse List the toggle does nothing.
   const RANKED_NOTES = {
     off: "",
-    on: "Ranked mode scores your Type/Voice runs in points: 100 points per correct verse (200 in Test Mode), " +
+    on: "Ranked mode scores your Type/Voice, Verse Recognition and Testing with a person runs in points: 100 points per correct verse (200 in Test Mode), " +
       "with penalties for hints and pauses, a bonus for a flawless run and time bonuses for fast timer settings. " +
-      "Ranked needs at least 10 verses in the range, runs once through with no retries, and does nothing in the other modes."
+      "Ranked needs at least 10 verses in the range, runs once through with no retries, and does nothing in Verse List."
   };
   function isTestMode() { return $("testModeSwitch").getAttribute("aria-checked") === "true"; }
   // Admin \u2192 Prototyping: while on, the Test Mode minimum-verse rule is lifted so
@@ -1863,16 +1881,24 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   function isPrototyping() { return $("protoSwitch").getAttribute("aria-checked") === "true"; }
   const TEST_MIN_VERSES = 10;
 
-  // ---------- ranked points (Type/Voice runs; ranked does nothing in the other modes)
+  // ---------- ranked points (Type/Voice, recognition and tester runs; Verse List is never ranked)
   function isRanked() { return $("rankedSwitch").getAttribute("aria-checked") === "true"; }
   // the time bonus per correct verse: the set time divided by the verses in the range.
-  // Under 30 seconds a verse: +25. Over 30 up to 45 seconds: +10. Over 45 or no timer: none.
+  // Type/Voice: under 30 seconds a verse +25, over 30 up to 45 seconds +10.
+  // Verse Recognition: under 15 seconds a verse +25, 15 up to 30 seconds +10.
+  // Testing with a person: the recognition bands (under 15 seconds a verse +25,
+  // 15 up to 30 seconds +10). Over the band or no timer: none.
   function timeBonus() {
     const ts = mainTimer.setting();
     if (!ts[0] || ts[2]) return 0;                     // no timer, or a bad setting
     const n = currentRefs().length;
     if (!n) return 0;
     const per = ts[1] / n;
+    if (recogRanked || testerRanked) {
+      if (per < 15) return 25;
+      if (per <= 30) return 10;
+      return 0;
+    }
     if (per < 30) return 25;
     if (per <= 45) return 10;
     return 0;
@@ -1892,20 +1918,32 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   function rankedPause() {
     // Test Mode has no pause at all, so it never pays the pause penalty
     if (!S || !S.ranked || S.test) return;
-    S.ranked.pauses++; S.ranked.points -= 50;          // a pause costs 50 points
+    S.ranked.pauses++; S.ranked.points -= 50;          // a pause costs 50 points, in every ranked mode
     updateProgress();
   }
-  // a wrong verse in ranked: only the word penalty is deducted, rounded up.
+  // a wrong verse in ranked Type/Voice: only the word penalty is deducted, rounded up.
   // x = ceil(100 * (missing + wrong + extra words) / words in the verse), extra words included.
   function rankedWrongPenalty(ops, totalWords) {
     const bad = ops.filter(function (o) { return o.t !== "eq"; }).length;
     return Math.ceil(100 * bad / Math.max(1, totalWords));
   }
-  // the points for one resolved verse in a ranked run; returns the change to apply to the score
+  // the points for one resolved verse in a ranked run; returns the change to apply to the score.
+  // Ranked recognition has its own values: 50 per verse in Practice, 100 in Test Mode,
+  // and a wrong verse costs nothing (the flawless bonus is simply out of reach).
+  // Ranked tester runs score on the Type/Voice points (100/200, flawless 100/300);
+  // a verse the tester marks incorrect costs nothing, as there are no words to compare.
   function rankedVersePoints(ops) {
     if (!S.ranked) return 0;
+    // the time bonus is decided when the run starts; S.bonusPer is the run's own copy
+    // (S.ranked.bonusPer is the flawless-run bonus, set at the end — not this)
+    if (S.recog) {
+      return ops ? 0 : (S.test ? 100 : 50) + S.bonusPer;   // no time bonus on a wrong verse
+    }
+    if (S.tester) {
+      return ops ? 0 : (S.test ? 200 : 100) + S.bonusPer;  // no deduction when marked incorrect
+    }
     const base = S.test ? 200 : 100;
-    if (!ops) return base + S.ranked.bonusPer;         // + base, plus the time bonus when earned
+    if (!ops) return base + S.bonusPer;               // + base, plus the time bonus when earned
     const total = tokens(verseText(), keyFn()).length;
     return S.test ? -200 : -rankedWrongPenalty(ops, total);
   }
@@ -1956,6 +1994,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     $("rankedLabel").textContent = rk ? "Ranked" : "Casual";
     $("rankedNote").textContent = RANKED_NOTES[rk ? "on" : "off"];
     $("rankedNote").hidden = !rk;
+    updateRecogRanked();
     updateRankMinNote();
   }
   $("testModeSwitch").addEventListener("click", function () {
@@ -1981,6 +2020,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     el.hidden = !text;
   }
   $("start").addEventListener("click", function () {
+    updateRecogRanked();   // keep the recognition scoring rules in step with the mode
     if (isRanked() && rankRangeTooSmall()) { updateRankMinNote(); return; }   // Ranked needs at least 10 verses
     if (testRangeTooSmall()) { updateTestMinNote(); return; }   // Test Mode needs at least TEST_MIN_VERSES verses
     const m = $("modeSel").value;
@@ -1989,8 +2029,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     else if (m === "list") showVerseList();
     else startRun(false);
   });
-  $("modeSel").addEventListener("change", function () { updateModeNote(); saveSettings(); });
+  $("modeSel").addEventListener("change", function () { updateModeNote(); updateRecogRanked(); updateRankMinNote(); saveSettings(); });
   updateModeNote();
+  updateRecogRanked();
 
   // ---------- verse list: the range's verses on screen, nothing tested
   function showVerseList() {
@@ -2273,6 +2314,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       if (clean) S.clean++; else { S.assist++; S.helped.push(ans); }
       setMsg("Correct: " + name + "." + (clean ? "" : " (after " + S.attempts + " tries)"), "good");
       recordStat(right);
+      if (S.ranked) S.ranked.points += rankedVersePoints(null);   // +50 (+ time bonus) or +100 in Test Mode
       setPhase("next");
     } else {
       const near = g[0] === a[0] ? "Right chapter, wrong verse." : "Wrong chapter.";
@@ -2281,8 +2323,13 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
         setMsg("Not " + guess + ". " + near + " Try again.", "bad");
       } else {
         S.wrong.push(ans);
-        setMsg("It's " + name + ". You chose " + guess + " (" + near.toLowerCase().slice(0, -1) + "). Saved for practice.", "bad");
         recordStat(false);
+        if (S.ranked) {
+          // ranked recognition: a wrong verse costs nothing — the flawless bonus is simply out of reach
+          setMsg("It's " + name + ". You chose " + guess + " (" + near.toLowerCase().slice(0, -1) + ").", "bad");
+        } else {
+          setMsg("It's " + name + ". You chose " + guess + " (" + near.toLowerCase().slice(0, -1) + "). Saved for practice.", "bad");
+        }
         setPhase("next");
       }
     }
@@ -2305,8 +2352,15 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     stopClockKeepTime();
     const ref = cur();
     S.history.push([S.i, ref, correct, false]);
-    if (correct) S.clean++; else S.wrong.push(ref);   // incorrect goes on the retry list
+    if (correct) {
+      S.clean++;
+      // ranked: the Type/Voice points (100 per verse, 200 in Test Mode, plus the time
+      // bonus when earned). An incorrect verse costs nothing — there are no words to
+      // compare — it just breaks the flawless bonus.
+      if (S.ranked) S.ranked.points += rankedVersePoints(null);
+    } else S.wrong.push(ref);   // incorrect goes on the retry list
     recordStat(correct);   // the tester's verdict counts in Test Mode
+    updateProgress();
     advance();
   }
   function advance() {
@@ -2496,7 +2550,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       const a = refParts(cur());
       S.timeouts++;
       S.wrong.push(cur());
-      setMsg("Time's up. It's " + bookTitle + " " + a[0] + ":" + a[1] + ". Saved for practice.", "bad");
+      setMsg("Time's up. It's " + bookTitle + " " + a[0] + ":" + a[1] + "." + (S.ranked || S.test ? "" : " Saved for practice."), "bad");
       recordStat(false);   // this verse was on screen, so it counts as an incorrect attempt
       setPhase("next");
     } else if (S.phase === "ask") {
@@ -2660,7 +2714,13 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   function finishRanked() {
     const perfect = S.wrong.length === 0 && S.notReached.length === 0 && S.assist === 0;
     if (perfect) {
-      S.ranked.bonus = S.clean * (S.test ? 300 : 100);   // 300 per verse in Test Mode, 100 in Practice
+      if (S.recog) {
+        // ranked recognition: the bonus is per verse in the whole range — 50 per verse
+        // in Practice, 150 per verse in Test Mode (a range of 50 is worth 2500 bonus)
+        S.ranked.bonus = S.queue.length * (S.test ? 150 : 50);
+      } else {
+        S.ranked.bonus = S.clean * (S.test ? 300 : 100);   // 300 per verse in Test Mode, 100 in Practice
+      }
       S.ranked.points += S.ranked.bonus;
     }
     // random order is harder: the final score earns a 20% bonus
@@ -2673,7 +2733,11 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     S.rankDone = { perfect: perfect, clean: S.clean, wrong: S.wrong, points: final, label: S.label };
     const R = S.rankDone;
     $("rLabel").textContent = R.label;
-    $("rSub").textContent = R.clean + " of " + (S.clean + S.wrong.length) + " verse" + (S.clean + S.wrong.length === 1 ? "" : "s") +
+    // the correct tally: S.clean misses timed-out recognition and tester verses, which
+    // land in S.wrong, so count from the verses actually played instead of adding the
+    // two tallies (verses not reached when the whole-range clock ran out don't count)
+    const played = S.queue.length - S.notReached.length;
+    $("rSub").textContent = (played - S.wrong.length) + " of " + played + " verse" + (played === 1 ? "" : "s") +
       " correct" + (perfect
         ? (S.test ? ". A flawless Test Mode run: the " + S.ranked.bonus + " bonus points are yours!"
                   : ". A flawless run: the " + S.ranked.bonus + " bonus points are yours!")
@@ -2873,9 +2937,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
           " \u2014 every verse correct in the hardest challenge, with all the bonuses. It is saved on this device."
         : typeof v === "number" && v > 0
           ? "Your best ranked run in " + b.title + " so far. The maximum possible score is " + max +
-            " points: every verse correct in one flawless ranked Test Mode run in random order, earning all the bonuses. It is saved on this device."
+            " points: every verse correct in one flawless ranked Test Mode Verse Recognition run in random order, earning all the bonuses. It is saved on this device."
           : "No ranked runs scored in " + b.title + " yet. The maximum possible score is " + max +
-            " points: every verse correct in one flawless ranked Test Mode run in random order, earning all the bonuses. Play a ranked run to set your first score.";
+            " points: every verse correct in one flawless ranked Test Mode Verse Recognition run in random order, earning all the bonuses. Play a ranked run to set your first score.";
   }
   $("anaBook").addEventListener("change", function () { fillAnaChapters(); drawAnalytics(); });
   $("anaChapter").addEventListener("change", drawAnalytics);
@@ -3012,11 +3076,16 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     resetModeToggles();
     showSetup();
   }
-  // Ranked needs at least 10 verses in the range, like Test Mode; Prototyping lifts the rule
+  // Ranked needs at least 10 verses in the range, like Test Mode; Prototyping lifts the rule.
+  // Ranked recognition and tester runs have the same minimum. (The toggle switch is the
+  // only way to turn ranked on or off — it is no longer hidden per mode — so this
+  // follows the mode too.)
   function rankRangeTooSmall() {
     if (!isRanked() || isPrototyping()) return false;
     const r = readAll();
     if (r.error) return false;
+    const m = $("modeSel").value;
+    if (m === "list") return false;   // ranked doesn't apply in Verse List
     return r.refs.length < TEST_MIN_VERSES;
   }
   function updateRankMinNote() {
@@ -3102,7 +3171,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<li>PDFs work when chapter numbers are printed large and verse numbers small, as in most Bibles.</li>" +
          "<li>For a journal or Bible PDF with several books, type the book's title first, so the app reads only that book's pages.</li>" +
          "<li>A text file needs one verse per line, starting with its chapter and verse: <code>C1V1 - ...</code>.</li>" +
-         "<li>Adding a book with the same title replaces its text. You can rename or remove books from the list on the same page.</li>" +
+         "<li>Adding a book with the same title replaces its text. You can rename books from the list on the same page; <strong>Remove</strong> asks you to tap again before it deletes a book.</li>" +
          "<li>Your books stay on this device and are never uploaded.</li></ul>" +
          '<p><button type="button" class="link" data-go="text">Open Settings &rarr; Text</button></p>',
       d: '<span class="demo-label">Settings &rarr; Text</span><span class="fk field">Romans</span><div class="fk-row"><span class="fk">Choose a PDF</span><span class="fk primary">Add book</span></div>' },
@@ -3152,19 +3221,23 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       b: "<p>At the end you'll see how many verses were right first try, right with help, and wrong, followed by a list of the verses to work on.</p>" +
          "<ul><li><strong>Retry</strong> tests just the verses you missed. Tick <em>Also retry verses I got right with help</em> to include those too. Retrying leaves Test Mode and runs in Practice Mode.</li>" +
          "<li><strong>Same range, new order</strong> runs the whole range again.</li>" +
-         "<li><strong>Main menu</strong> goes back to the main menu.</li></ul>",
+         "<li>The <strong>Retry timer</strong> on this screen is separate from the main timer, so you can give retries more or less time.</li>" +
+         "<li><strong>Main menu</strong> goes back to the main menu, and the Practice/Test and Casual/Ranked switches start over in Practice Mode and Casual.</li></ul>" +
+         "<p>In Test Mode, leaving with Main menu while a verse is still on screen counts that verse as incorrect, because it was shown.</p>",
       d: '<div class="tally"><div class="g"><b>5</b><span>right first try</span></div><div><b>1</b><span>with help</span></div><div class="b"><b>1</b><span>wrong</span></div></div>' },
     // Other modes
     { tp: "modes", k: "Recognition", t: "Name the chapter and verse",
       b: "<p>Choose <strong>Verse Recognition</strong> in the mode drop-down, then press <strong>Start</strong>. Each verse is shown in full, and you find where it comes from.</p>" +
          "<ul><li>Swipe the <strong>Chapter</strong> and <strong>Verse</strong> wheels, or tap a number, then press <strong>Check</strong>.</li>" +
          "<li>The wheels only go as far as the book's last chapter and that chapter's last verse, worked out from your text.</li>" +
-         "<li>If you're wrong you'll see the right reference, and whether you had the right chapter. <strong>Show answer</strong> reveals it if you're stuck.</li></ul>",
+         "<li>If you're wrong you'll see the right reference, and whether you had the right chapter. <strong>Show answer</strong> reveals it if you're stuck.</li>" +
+         "<li>Wrong answers and shown verses go on the retry list at the end of the run, just like Type/Voice mistakes.</li></ul>",
       d: '<div class="fk-row"><span class="fk field">Mode: Verse Recognition</span><span class="fk primary">Start</span></div><div class="fk-row"><span class="fk field">Chapter 8</span><span class="fk field">Verse 28</span><span class="fk primary">Check</span></div>' },
     { tp: "modes", k: "Testing with someone", t: "Test with another person",
       b: "<p>Choose <strong>Testing with a person</strong> in the mode drop-down and press <strong>Start</strong>. Each verse is shown on screen for someone else to follow while you say it aloud.</p>" +
          "<ul><li>They press <strong>Correct</strong> or <strong>Incorrect</strong>, and the next verse comes up straight away.</li><li><strong>Undo last</strong> fixes a mis-tap.</li>" +
-         "<li>Incorrect verses go on the retry list. Timers and Pause work the same way.</li></ul>",
+         "<li>Incorrect verses go on the retry list. Timers and Pause work the same way. The marking options (Ignore capital letters and Ignore punctuation) don't apply &mdash; there are no typed words to mark.</li>" +
+         "<li>With <strong>Ranked</strong> on, these runs are scored too &mdash; see the Ranked topic for the points.</li></ul>",
       d: '<div class="fk-row"><span class="fk field">Mode: Testing with a person</span><span class="fk primary">Start</span></div><div class="fk-row"><span class="fk good">Correct</span><span class="fk bad">Incorrect</span><span class="fk">Undo last</span></div>' },
     { tp: "modes", k: "Verse list", t: "List the references",
       b: "<p>Choose <strong>Verse List</strong> in the mode drop-down and press <strong>Start</strong> to see the chapter and verse of every verse in your range listed on screen. Only the references are shown, not the words, and nothing is tested.</p>" +
@@ -3172,20 +3245,20 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       d: '<div class="fk-row"><span class="fk field">Mode: Verse List</span><span class="fk primary">Start</span></div>' },
     // Ranked: overview, then the points in each mode
     { tp: "ranked", k: "Ranked", t: "Play for points",
-      b: "<p>Flip the <strong>Casual</strong> switch to <strong>Ranked</strong> to turn your Type/Voice runs into a scored game. Ranked needs at least 10 verses in the range, runs once through with no retries, and ends on its own results screen.</p>" +
+      b: "<p>Flip the <strong>Casual</strong> switch to <strong>Ranked</strong> to turn your Type/Voice, Verse Recognition and Testing with a person runs into a scored game. Ranked needs at least 10 verses in the range, runs once through with no retries, and ends on its own results screen.</p>" +
          "<ul><li>Your live score shows during the run, and the results screen shows the points you earned, the correct and incorrect tallies, and the list of the incorrect verses.</li>" +
          "<li>Your <strong>highest ranked score for each book</strong> is kept in Settings &rarr; Analytics, in the <em>Ranked mode</em> section. A later run only replaces it if it scores higher.</li>" +
          "<li><em>Delete my stats</em> in Analytics also wipes your high scores.</li></ul>" +
-         "<p>Both Ranked and Test Mode are the hardest setting: no hints in Test Mode, one pass only, and every verse counts. Finish a whole range without a single mistake and you have mastered it. The next two pages show the points in each mode.</p>" +
-         "<p>Ranked does nothing in the other modes.</p>",
-      d: '<div class="fk-row"><span class="sw-word">Casual</span><span class="switch" aria-checked="true"><span class="knob"></span></span><span class="sw-word chosen">Ranked</span></div><span class="clock">10 clean &middot; 1 with help &middot; 0 wrong &middot; 1050 points</span>' },
+         "<p>Both Ranked and Test Mode are the hardest setting: no hints in Test Mode, one pass only, and every verse counts. Finish a whole range without a single mistake and you have mastered it. The next pages show the points in each mode.</p>" +
+         "<p>Ranked does nothing in Verse List.</p>",
+      d: '<div class="fk-row"><span class="sw-word">Casual</span><span class="switch" aria-checked="true"><span class="knob"></span></span><span class="sw-word chosen">Ranked</span></div><span class="clock">10 correct &middot; 0 incorrect &middot; 1050 points</span>' },
     { tp: "ranked", k: "Ranked practice", t: "Points in Practice Mode",
       b: "<p>Practice Mode ranked runs are for learning the passage under pressure. Here is how the points work:</p>" +
          "<ul><li><strong>100 points</strong> for every verse you type correctly.</li>" +
          "<li>A wrong verse costs points based on how much of it was wrong or missing, rounded up.</li>" +
          "<li>Hints cost 25 points and context hints 75. A pause costs 50.</li>" +
          "<li>Finish with no mistakes at all and you earn a <strong>100-point bonus on every verse</strong>.</li>" +
-         "<li>A fast timer setting adds a bonus to every correct verse: under 30 seconds per verse earns +25, over 30 up to 45 earns +10.</li>" +
+         "<li>A fast timer setting adds a bonus to every correct verse: under 30 seconds per verse earns +25, over 30 up to 45 earns +10. The app shows roughly how many seconds a verse your timer allows, under the range boxes.</li>" +
          "<li>Playing in <strong>random order</strong> adds a 20% bonus to the final score.</li></ul>" +
          "<p>Hints are available in ranked practice, but each one you use counts as <em>right with help</em>, so a flawless run is out of reach once you have used one.</p>",
       d: '<span class="demo-label">A perfect 10-verse practice run</span><div class="fk-row"><span class="fk">10 &times; 100</span><span class="fk">flawless bonus 10 &times; 100</span><span class="fk primary">2000 points</span></div>' },
@@ -3197,15 +3270,34 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<li>The same time bonuses and the 20% random-order bonus apply.</li></ul>" +
          "<p>A perfect 10-verse Test Mode run is worth 5000 points &mdash; and it is proof you have the whole passage by heart.</p>",
       d: '<span class="demo-label">A perfect 10-verse test run</span><div class="fk-row"><span class="fk">10 &times; 200</span><span class="fk">flawless bonus 10 &times; 300</span><span class="fk primary">5000 points</span></div>' },
+    { tp: "ranked", k: "Ranked recognition", t: "Points in Verse Recognition",
+      b: "<p>Verse Recognition ranked runs score the whole passage: the verse is shown and you turn the wheels to its chapter and verse. There are no hints here, so only your own knowledge counts:</p>" +
+         "<ul><li>Practice: <strong>50 points</strong> for every verse you find correctly.</li>" +
+         "<li>Test Mode: <strong>100 points</strong> for every verse you find correctly.</li>" +
+         "<li>Finish with no mistakes at all and you earn a bonus on <strong>every verse in the range</strong>: 50 per verse in Practice, 150 per verse in Test Mode.</li>" +
+         "<li>A pause costs 50 points (Practice only &mdash; Test Mode has no pause).</li>" +
+         "<li>A faster timer earns a bonus on every correct verse: under 15 seconds per verse earns +25, 15 up to 30 seconds earns +10.</li>" +
+         "<li>Playing in <strong>random order</strong> adds a 20% bonus to the final score.</li></ul>" +
+         "<p>A wrong answer costs nothing in recognition &mdash; it just means the flawless bonus is out of reach for that run.</p>",
+      d: '<span class="demo-label">A perfect 10-verse practice run</span><div class="fk-row"><span class="fk">10 &times; 50</span><span class="fk">flawless bonus 10 &times; 50</span><span class="fk primary">1000 points</span></div>' },
+    { tp: "ranked", k: "Ranked tester", t: "Points in Testing with a person",
+      b: "<p>Ranked runs of <strong>Testing with a person</strong> use the same points as Type/Voice ranked runs, except for the time bands, which are the Verse Recognition ones:</p>" +
+         "<ul><li><strong>100 points</strong> for every verse your tester marks correct (200 in Test Mode).</li>" +
+         "<li>There are no hints or context hints here &mdash; only your tester&rsquo;s verdict counts. A pause still costs 50 (Practice only).</li>" +
+         "<li>Finish with no mistakes at all and you earn the flawless bonus: 100 per verse in Practice, 300 in Test Mode.</li>" +
+         "<li>A fast timer earns a bonus on every correct verse: under 15 seconds per verse earns +25, 15 up to 30 seconds earns +10.</li>" +
+         "<li>Playing in <strong>random order</strong> adds a 20% bonus to the final score.</li></ul>" +
+         "<p>A verse marked incorrect costs nothing &mdash; there are no words to compare &mdash; it just means the flawless bonus is out of reach for that run.</p>",
+      d: '<span class="demo-label">A perfect 10-verse practice run</span><div class="fk-row"><span class="fk">10 &times; 100</span><span class="fk">flawless bonus 10 &times; 100</span><span class="fk primary">2000 points</span></div>' },
     // Settings
     { tp: "settings", k: "Themes", t: "Make it yours",
-      b: "<p>In <strong>Settings &rarr; Fonts</strong>, slide the text size from Small to Largest and pick from nine easy-to-read fonts.</p>" +
+      b: "<p>In <strong>Settings &rarr; Fonts</strong>, slide the text size from Small to Largest and pick from nine easy-to-read fonts. Each font downloads the first time you use it, so pick one while online &mdash; after that it works offline.</p>" +
          "<p>In <strong>Settings &rarr; Theme</strong>, choose a colour style: <strong>Normal</strong> (Automatic, Light, Dark, Cool or Warm paper), <strong>High contrast</strong>, or <strong>Colourful</strong> pastels.</p>" +
          "<p>On iPhone, open the app in Safari and use <strong>Share &rarr; Add to Home Screen</strong>. It then opens full screen like an app and works offline.</p>" +
          '<p><button type="button" class="link" data-go="theme">Open Settings &rarr; Theme</button></p>' },
     { tp: "settings", k: "Analytics", t: "See how you're doing",
       b: "<p>Settings &rarr; <strong>Analytics</strong> shows the percentage of verses you got right in Test Mode, for each verse of a chapter. Pick a book and a chapter to see the chart.</p>" +
-         "<ul><li>The <strong>Ranked mode</strong> section shows your highest ranked score for each book as <em>highest / maximum possible</em>. The maximum is the true top score for that book&mdash;every verse correct in one flawless ranked Test Mode run in random order, earning all the bonuses (600 points per verse)&mdash;so it differs from book to book. Reach it and Analytics says <strong>you've mastered the book</strong>.</li>" +
+         "<ul><li>The <strong>Ranked mode</strong> section shows your highest ranked score for each book as <em>highest / maximum possible</em>. The maximum is the true top score for that book&mdash;every verse correct in one flawless ranked Test Mode Verse Recognition run in random order, earning all the bonuses (300 points per verse)&mdash;so it differs from book to book. Reach it and Analytics says <strong>you've mastered the book</strong>.</li>" +
          "<li><em>Delete my stats</em> clears everything: use the switch, then press <strong>Confirm delete</strong>.</li></ul>" +
          '<p><button type="button" class="link" data-go="analytics">Open Settings &rarr; Analytics</button></p>' },
     { tp: "settings", k: "Admin", t: "Prototyping (for builders)",
