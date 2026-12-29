@@ -239,6 +239,16 @@ textarea#answer[readonly] { opacity: 0.8; }
 .vlist-row { padding: 10px 16px; border-bottom: 1px solid var(--line); font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; line-height: 1.4; color: var(--accent); font-variant-numeric: tabular-nums; }
 .vlist-row:last-child { border-bottom: 0; }
 @media (max-width: 480px) { .vlist-row { padding: 9px 14px; } }
+/* Flash cards: the card fills the screen and its buttons stay at the bottom, so Next is always
+   in the same place however long the verse is */
+#flash { min-height: calc(100vh - 68px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+@supports (height: 100dvh) {
+  #flash { min-height: calc(100dvh - 68px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+}
+#flash .card { flex: 1; padding-bottom: 0; }
+.flash-text { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.6; overflow-wrap: anywhere; flex: 1; }
+.flash-nav { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 0 16px; background: var(--surface); }
+.flash-nav button { min-height: 52px; }
 .list { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 @media (max-width: 480px) {
@@ -345,6 +355,7 @@ input[type="number"], input[type="text"], select { font-size: max(1rem, 16px); }
 .chartcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 10px; }
 .chart-grid { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px;
   align-items: stretch;   /* the y-axis ticks span exactly the plot's height, so 0% lines up with the baseline */
+}
 .chart-ytitle { grid-column: 1; grid-row: 1; writing-mode: vertical-rl; transform: rotate(180deg);
   display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--muted); font-size: 0.9rem; padding-right: 2px;
   align-self: start; height: 260px; }
@@ -401,8 +412,11 @@ function applyTheme(key) {
     if (t) root.style.setProperty(THEME_VARS[k], t[k]); else root.style.removeProperty(THEME_VARS[k]);
   });
   root.style.colorScheme = t ? (t.dark ? "dark" : "light") : "";
-  const meta = document.querySelector('meta[name="theme-color"]:not([media])');
-  if (meta && t) meta.setAttribute("content", t.bg);
+  // the browser's top bar: the theme's background, or the light/dark defaults for Automatic
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+    if (!m.dataset.auto) m.dataset.auto = m.getAttribute("content");
+    m.setAttribute("content", t ? t.bg : m.dataset.auto);
+  });
 }
 (function () {
   let key = "auto";
@@ -576,6 +590,36 @@ applyFonts(readFonts());
     <p class="note err" id="testMinNote" hidden></p>
     <p class="note" id="modeNote"></p>
     <p class="note" id="testModeNote"></p>
+
+    <!-- Flash cards: separate from Start and its modes. Only the range and Random order apply. -->
+    <section class="block">
+      <div><button type="button" id="flashStart" disabled>Flash cards</button></div>
+      <p class="note">Read through your range one verse at a time, with Next and Previous. Nothing is tested, and only Random order applies.</p>
+    </section>
+  </section>
+
+  <!-- ======================= FLASH CARDS ======================= -->
+  <section id="flash" class="stack" hidden>
+    <div class="bar">
+      <div class="bar-top">
+        <strong id="flashLabel"></strong>
+        <div class="bar-right">
+          <button type="button" class="menu-btn" id="flashMenu">&larr; Main menu</button>
+        </div>
+      </div>
+      <div class="prog-top"><span id="flashCount"></span><span id="flashOrder"></span></div>
+      <div class="track"><div class="fill" id="flashFill"></div></div>
+    </div>
+    <div class="card">
+      <div aria-live="polite" class="stack" style="gap:14px">
+        <div class="ref" id="flashRef"></div>
+        <div class="flash-text" id="flashText"></div>
+      </div>
+      <div class="flash-nav" style="margin-top:auto">
+        <button type="button" id="flashPrev">Previous</button>
+        <button type="button" class="primary" id="flashNext">Next</button>
+      </div>
+    </div>
   </section>
 
   <!-- ======================= VERSE LIST ======================= -->
@@ -698,6 +742,9 @@ applyFonts(readFonts());
             <span class="field-col" id="protoLabel">Prototyping</span>
           </div>
           <p class="note" id="protoNote"></p>
+        </section>
+        <section class="block">
+          <p>Version <strong id="appVersion"></strong></p>
         </section>
       </div>
       <div class="pane" id="fontsPane" hidden>
@@ -1074,18 +1121,13 @@ function keyWords(text) {
   return out;
 }
 
-// The highest score a ranked run can possibly earn in a book: the true maximum across
-// all ranked modes — the ranked rules in Test Mode (the hardest setting), a perfect run,
-// in random order. Per verse: 100 correct + 150 flawless-run bonus = 250 for a ranked
-// recognition run (100 + 150 = 250), then the 20% random-order bonus multiplies the
-// total: 250 × 1.2 = 300 per verse. N = verses in the book.
-// (The time bonus cannot raise this: the app's perfect-run maths is 100×N + 150×N,
-// then ×1.2 for random order — verified against real perfect runs in test/recogrank.mjs.)
+// The highest score a ranked run can possibly earn in a book, across all ranked modes:
+// a flawless Type/Voice or Testing with a person run of the whole book in Test Mode, with
+// the top time bonus and in random order. Per verse: 200 correct + 300 flawless bonus +
+// 25 time bonus = 525, then the 20% random-order bonus: 525 x 1.2 = 630.
+// (Verse Recognition tops out lower: (100 + 150 + 25) x 1.2 = 330.) n = verses in the book.
 function maxRankedScore(n) {
-  return Math.round(n * (100 + 150) * 1.2);
-}
-function maxTypeRankedScore(n) {
-  return Math.round(n * (200 + 300) * 1.2);
+  return Math.round(n * (200 + 300 + 25) * 1.2);
 }
 
 function fmtTime(seconds) {
@@ -1240,14 +1282,18 @@ function extractBook(pages, bookName) {
 const TIMER_HELP = {
   off: "Tick to race the clock. The switch chooses whether the time covers the whole range or each verse.",
   range: "Whole range: one clock for the entire run. It stops while you read each result and carries on when the next verse appears. When it reaches zero the run ends. The verse on screen is marked as it stands, and verses not reached are saved for practice.",
-  verse: "Each verse: the clock restarts for every verse and pauses while you read the correction. When it reaches zero, what you typed is marked, and the verse counts as wrong unless it is already right."
+  verse: "Each verse: the clock restarts for every verse and pauses while you read the correction. When it reaches zero, your answer is marked as it stands, and the verse counts as wrong unless it is already right."
 };
 const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   off: "Tick to time your retries. This is separate from the main timer, so you can give yourself more or less time."
 });
 
+// The app's version, shown in Settings -> Admin. Raise it with every change.
+const APP_VERSION = "1.1.1";
+
 (function () {
   const $ = function (id) { return document.getElementById(id); };
+  $("appVersion").textContent = APP_VERSION;
   // Browser storage keeps your text and settings on this device only. It can be unavailable
   // (private browsing), so every access is wrapped and the app still works without it.
   const store = {
@@ -1824,6 +1870,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     const b = books.find(function (x) { return x.id === bookId; });
     const r = readAll();
     $("start").disabled = !b || !!r.error;
+    $("flashStart").disabled = $("start").disabled;
   }
   function keyFn() { return makeKey($("optCase").checked, $("optPunct").checked); }
   function cur() { return S.queue[S.i]; }
@@ -1871,7 +1918,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   // a person runs; in Verse List the toggle does nothing.
   const RANKED_NOTES = {
     off: "",
-    on: "Ranked mode scores your Type/Voice, Verse Recognition and Testing with a person runs in points: 100 points per correct verse (200 in Test Mode), " +
+    on: "Ranked mode scores your Type/Voice, Verse Recognition and Testing with a person runs in points: 100 points per correct verse (200 in Test Mode), or 50 in Verse Recognition (100 in Test Mode), " +
       "with penalties for hints and pauses, a bonus for a flawless run and time bonuses for fast timer settings. " +
       "Ranked needs at least 10 verses in the range, runs once through with no retries, and does nothing in Verse List."
   };
@@ -1883,7 +1930,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
 
   // ---------- ranked points (Type/Voice, recognition and tester runs; Verse List is never ranked)
   function isRanked() { return $("rankedSwitch").getAttribute("aria-checked") === "true"; }
-  // the time bonus per correct verse: the set time divided by the verses in the range.
+  // the time bonus per correct verse, from the time allowed per verse: the set time itself for an
+  // "Each verse" timer, or the set time divided by the verses in the range for a "Whole range" one.
   // Type/Voice: under 30 seconds a verse +25, over 30 up to 45 seconds +10.
   // Verse Recognition: under 15 seconds a verse +25, 15 up to 30 seconds +10.
   // Testing with a person: the recognition bands (under 15 seconds a verse +25,
@@ -1893,7 +1941,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (!ts[0] || ts[2]) return 0;                     // no timer, or a bad setting
     const n = currentRefs().length;
     if (!n) return 0;
-    const per = ts[1] / n;
+    const per = ts[0] === "verse" ? ts[1] : ts[1] / n;
     if (recogRanked || testerRanked) {
       if (per < 15) return 25;
       if (per <= 30) return 10;
@@ -1950,6 +1998,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   function testRangeTooSmall() {
     // Test Mode needs at least TEST_MIN_VERSES verses in the range; Prototyping lifts the rule
     if (!isTestMode() || isPrototyping()) return false;
+    if ($("modeSel").value === "list") return false;   // Verse List tests nothing, so Test Mode doesn't apply
     const r = readAll();
     if (r.error) return false;
     return r.refs.length < TEST_MIN_VERSES;
@@ -2029,7 +2078,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     else if (m === "list") showVerseList();
     else startRun(false);
   });
-  $("modeSel").addEventListener("change", function () { updateModeNote(); updateRecogRanked(); updateRankMinNote(); saveSettings(); });
+  $("modeSel").addEventListener("change", function () { updateModeNote(); updateRecogRanked(); updateRankMinNote(); updateTestMinNote(); saveSettings(); });
   updateModeNote();
   updateRecogRanked();
 
@@ -2078,8 +2127,45 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
   if (window.visualViewport) window.visualViewport.addEventListener("resize", fitVerseList);
   $("vlistMenu").addEventListener("click", showSetup);
 
+  // ---------- flash cards: one verse at a time to read through, nothing tested.
+  // Uses only the range (or split sections) and Random order: no timer, marking, Test Mode or Ranked.
+  let flash = { order: [], i: 0 };
+  function showFlashCards() {
+    const r = readAll();
+    if (r.error) { updateRangeMsg(); return; }
+    const have = r.refs.filter(function (x) { return verses.has(x); });
+    if (!have.length) return;
+    const random = $("optShuffle").checked;
+    flash = { order: random ? shuffle(have) : have, i: 0 };   // the order stays put, so Previous goes back
+    $("flashLabel").textContent = rangeLabel();
+    $("flashOrder").textContent = random ? "Random order" : "Bible order";
+    stopTick();
+    if (S) S.deadline = null;
+    showScreen("flash");
+    renderFlash();
+  }
+  function renderFlash() {
+    const n = flash.order.length, ref = flash.order[flash.i];
+    $("flashRef").textContent = bookTitle + " " + ref;
+    $("flashText").textContent = verses.get(ref);
+    $("flashCount").textContent = "Card " + (flash.i + 1) + " of " + n;
+    $("flashFill").style.width = (100 * (flash.i + 1) / n) + "%";
+    $("flashPrev").disabled = flash.i === 0;
+    $("flashNext").disabled = flash.i === n - 1;
+    window.scrollTo(0, 0);
+  }
+  function stepFlash(d) {
+    flash.i = Math.max(0, Math.min(flash.order.length - 1, flash.i + d));
+    renderFlash();
+  }
+  $("flashStart").addEventListener("click", showFlashCards);
+  $("flashPrev").addEventListener("click", function () { stepFlash(-1); });
+  $("flashNext").addEventListener("click", function () { stepFlash(1); });
+  $("flashMenu").addEventListener("click", showSetup);
+
   // Start a run over list. timer = whose settings apply (main for a new range, retry for retries).
-  function begin(list, label, timer, tester, recog, ranked, noRetry) {
+  // retryOf = the passage a retry came from (e.g. "Romans 8:1–8:39"), named in the results.
+  function begin(list, label, timer, tester, recog, ranked, noRetry, retryOf) {
     stopTick();
     const ts = timer.setting();
     const mode = ts[2] ? null : ts[0];
@@ -2089,7 +2175,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       random: $("optShuffle").checked,   // Pause reshuffles only in random order
       clean: 0, assist: 0, wrong: [], helped: [], notReached: [],
       attempts: 0, hints: 0, hadMistake: false, phase: "ask",
-      retry: noRetry !== undefined ? noRetry : $("optRetry").checked && !test,   // ranked runs never retry
+      retry: (noRetry !== undefined ? noRetry : $("optRetry").checked) && !test,   // ranked and Test Mode runs never retry
       test: test,
       ranked: ranked ? rankedStart() : null,   // points for this ranked run, or null when not ranked
       bonusPer: ranked ? timeBonus() : 0,      // time bonus earned per correct verse
@@ -2102,9 +2188,10 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       timeUp: false, timeouts: 0, timeLeftAtEnd: null,
       timer: timer, paused: false,
       tester: !!tester,          // a person marks each verse Correct / Incorrect
-      history: [],               // [index, verse, correct, timedOut] for Undo
+      history: [],               // [index, verse, correct, timedOut, points] for Undo
       note: "",                  // message to show with the next verse
-      recog: !!recog             // verse recognition: find the chapter and verse
+      recog: !!recog,            // verse recognition: find the chapter and verse
+      isRetry: !!retryOf, where: retryOf || label.split(" · ")[0]   // the passage, for the results
     };
     // the wheels start at the range's first chapter; after that they keep your last answer
     if (S.recog) setWheels(refParts(list[0])[0], 1);
@@ -2303,11 +2390,15 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       (vs.length ? " \u00b7 chapter " + c + " goes up to verse " + vs[vs.length - 1] : "") + ".";
   }
 
+  // are the wheels on the right answer? A verse worded exactly like another one counts for either reference
+  function recogRight() {
+    const guess = chapW.value() + ":" + verseW.value();
+    return guess === cur() || verses.get(guess) === verseText();
+  }
   function checkRecog() {
     const guess = chapW.value() + ":" + verseW.value(), ans = cur();
     S.attempts++;
-    // a verse worded exactly like another one counts for either reference
-    const right = guess === ans || verses.get(guess) === verseText();
+    const right = recogRight();
     const a = refParts(ans), g = refParts(guess), name = bookTitle + " " + a[0] + ":" + a[1];
     if (right) {
       const clean = S.attempts === 1 && !S.hadMistake;
@@ -2351,13 +2442,14 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (!S || !S.tester || S.paused || $("card").hidden) return;
     stopClockKeepTime();
     const ref = cur();
-    S.history.push([S.i, ref, correct, false]);
+    const pts = S.ranked && correct ? rankedVersePoints(null) : 0;
+    S.history.push([S.i, ref, correct, false, pts]);   // the points are kept so Undo can take them back
     if (correct) {
       S.clean++;
       // ranked: the Type/Voice points (100 per verse, 200 in Test Mode, plus the time
       // bonus when earned). An incorrect verse costs nothing — there are no words to
       // compare — it just breaks the flawless bonus.
-      if (S.ranked) S.ranked.points += rankedVersePoints(null);
+      if (S.ranked) S.ranked.points += pts;
     } else S.wrong.push(ref);   // incorrect goes on the retry list
     recordStat(correct);   // the tester's verdict counts in Test Mode
     updateProgress();
@@ -2377,6 +2469,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (h[2]) S.clean--;
     else S.wrong.splice(S.wrong.lastIndexOf(h[1]), 1);
     if (h[3]) S.timeouts--;
+    if (S.ranked) S.ranked.points -= h[4] || 0;   // the points go back too, so a verse can't be scored twice
     unrecordStat(h[1], h[2]);   // a mis-tap shouldn't change the statistics
     S.i = h[0];
     showQuestion();
@@ -2477,20 +2570,22 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (!S || S.phase !== "ask") return;
     const words = keyWords(verseText());
     if (!words.length) { $("ctxLine").textContent = "This verse has no key words beyond common ones."; return; }
-    S.ctxHints = Math.min(S.ctxHints + 1, words.length);
+    if (S.ctxHints >= words.length) { $("answer").focus({ preventScroll: true }); return; }   // all shown: nothing more to charge for
+    S.ctxHints++;
     const n = S.ctxHints;
     $("ctxLine").textContent = "Key words: " + words.slice(0, n).join("  \u00b7  ") +
       (n < words.length ? "  \u2026" : "  (that's all of them)");
-    if (S.ranked) { S.ranked.points -= 75; updateProgress(); }   // a context hint costs 75 points, no cap
+    if (S.ranked) { S.ranked.points -= 75; updateProgress(); }   // each new key word costs 75 points
     $("answer").focus({ preventScroll: true });
   }
 
   function hint() {
-    S.hints++;
     const words = normalize(verseText()).split(" ");
+    if (S.hints >= words.length) { $("answer").focus({ preventScroll: true }); return; }   // all shown: nothing more to charge for
+    S.hints++;
     const n = Math.min(S.hints, words.length);
     $("hintLine").textContent = words.slice(0, n).join(" ") + (n < words.length ? " …" : "");
-    if (S.ranked) { S.ranked.points -= 25; updateProgress(); }   // a hint costs 25 points, no cap
+    if (S.ranked) { S.ranked.points -= 25; updateProgress(); }   // each new word costs 25 points
     $("answer").focus({ preventScroll: true });
   }
 
@@ -2539,7 +2634,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
         const ref = cur(), p = refParts(ref);
         S.timeouts++;
         S.wrong.push(ref);
-        S.history.push([S.i, ref, false, true]);
+        S.history.push([S.i, ref, false, true, 0]);
+        recordStat(false);   // the verse was shown, so it counts as an incorrect attempt (Undo takes it back)
         S.note = "Time ran out on " + bookTitle + " " + p[0] + ":" + p[1] + ", so it was marked incorrect.";
         advance();
       }
@@ -2547,11 +2643,20 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       return;
     }
     if (S.phase === "ask" && S.recog) {
-      const a = refParts(cur());
-      S.timeouts++;
-      S.wrong.push(cur());
-      setMsg("Time's up. It's " + bookTitle + " " + a[0] + ":" + a[1] + "." + (S.ranked || S.test ? "" : " Saved for practice."), "bad");
-      recordStat(false);   // this verse was on screen, so it counts as an incorrect attempt
+      const a = refParts(cur()), name = bookTitle + " " + a[0] + ":" + a[1];
+      if (recogRight()) {
+        // the wheels are already on the right answer, so it still counts (as in Type/Voice)
+        const clean = S.attempts === 0 && !S.hadMistake;
+        if (clean) S.clean++; else { S.assist++; S.helped.push(cur()); }
+        setMsg("Time's up, but your answer is right: " + name + ".", "good");
+        recordStat(true);
+        if (S.ranked) S.ranked.points += rankedVersePoints(null);
+      } else {
+        S.timeouts++;
+        S.wrong.push(cur());
+        setMsg("Time's up. It's " + name + "." + (S.ranked || S.test ? "" : " Saved for practice."), "bad");
+        recordStat(false);   // this verse was on screen, so it counts as an incorrect attempt
+      }
       setPhase("next");
     } else if (S.phase === "ask") {
       const typed = $("answer").value;
@@ -2564,18 +2669,26 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
         setMsg("Time's up, but what you typed is right.", "good");
         $("diffWrap").hidden = true;
         recordStat(true);   // the timed-out verse was shown, so it counts (verses not reached don't)
+        if (S.ranked) S.ranked.points += rankedVersePoints(null);   // right is right: full points
       } else {
         recordStat(false);
         S.timeouts++;
         S.wrong.push(cur());
+        let cost = "";
+        if (S.ranked) {
+          // the same penalty as a wrong answer; an empty box counts every word as missing
+          const pen = rankedVersePoints(ops || tokens(verseText(), key).map(function (w) { return { t: "miss", w: w }; }));
+          S.ranked.points += pen;
+          cost = " That costs " + Math.abs(pen) + " point" + (Math.abs(pen) === 1 ? "" : "s") + ".";
+        }
         if (ops) {
           renderOps(ops);
-          setMsg("Time's up. Here is how your answer compares.", "bad");
+          setMsg("Time's up. Here is how your answer compares." + cost, "bad");
           showDiff(DIFF_LEGEND);
         } else {
           $("diff").textContent = verseText();
-          setMsg("Time's up. Here is the verse.", "bad");
-          showDiff("This verse is saved for practice at the end.");
+          setMsg("Time's up. Here is the verse." + cost, "bad");
+          showDiff(S.ranked ? "" : "This verse is saved for practice at the end.");
         }
       }
       setPhase("next");
@@ -2662,9 +2775,8 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     // Test Mode: two boxes only — Correct and Incorrect (no hints or help exist here)
     $("tAssistBox").hidden = S.tester || S.test;
     if (S.test) { $("tCleanLab").textContent = "Correct"; $("tWrongLab").textContent = "Incorrect"; }
-    const where = S.label.split(" · ")[0];
     const tested = S.queue.length - S.notReached.length;
-    let summary = tested + (tested === 1 ? " verse" : " verses") + " tested in " + where + "." + (S.tester ? " Marked by a tester." : "") + (S.recog ? " Verse recognition." : "");
+    let summary = tested + (tested === 1 ? " verse" : " verses") + (S.isRetry ? " retried from " : " tested in ") + S.where + "." + (S.tester ? " Marked by a tester." : "") + (S.recog ? " Verse recognition." : "");
     if (S.mode === "range") {
       if (S.timeUp) { const k = S.notReached.length; summary += " Time ran out with " + k + " verse" + (k === 1 ? "" : "s") + " not reached."; }
       else summary += " Finished with " + fmtTime(S.timeLeftAtEnd || 0) + " to spare.";
@@ -2725,7 +2837,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     }
     // random order is harder: the final score earns a 20% bonus
     let final = S.ranked.points;
-    if (S.shuffleBonus) {
+    if (S.shuffleBonus && final > 0) {   // a bonus never makes a negative score worse
       S.ranked.shuffleBonus = Math.round(final * 0.2);
       final += S.ranked.shuffleBonus;
     }
@@ -2737,28 +2849,27 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     // land in S.wrong, so count from the verses actually played instead of adding the
     // two tallies (verses not reached when the whole-range clock ran out don't count)
     const played = S.queue.length - S.notReached.length;
-    $("rSub").textContent = (played - S.wrong.length) + " of " + played + " verse" + (played === 1 ? "" : "s") +
-      " correct" + (perfect
-        ? (S.test ? ". A flawless Test Mode run: the " + S.ranked.bonus + " bonus points are yours!"
-                  : ". A flawless run: the " + S.ranked.bonus + " bonus points are yours!")
-        : ".") +
-      (S.ranked.shuffleBonus ? " Random order added a 20% bonus of " + S.ranked.shuffleBonus + " points." : ".");
+    const late = S.notReached.length;
+    $("rSub").textContent = (played - S.wrong.length) + " of " + played + " verse" + (played === 1 ? "" : "s") + " correct." +
+      (late ? " Time ran out with " + late + " verse" + (late === 1 ? "" : "s") + " not reached." : "") +
+      (perfect ? " A flawless " + (S.test ? "Test Mode " : "") + "run: the " + S.ranked.bonus + " bonus points are yours!" : "") +
+      (S.ranked.shuffleBonus ? " Random order added a 20% bonus of " + S.ranked.shuffleBonus + " points." : "");
     $("rPoints").textContent = R.points;
     $("rPointsLabel").textContent = R.points < 0 ? "points lost" : "points earned";
-    $("rCorrect").textContent = R.clean;
+    $("rCorrect").textContent = played - R.wrong.length;   // includes verses right with hints, like the line above
     $("rIncorrect").textContent = R.wrong.length;
     const list = $("rMissList");
     list.textContent = "";
-    if (R.wrong.length) {
+    [["Incorrect", R.wrong], ["Not reached", S.notReached]].forEach(function (g) {
+      if (!g[1].length) return;
       const p = document.createElement("p");
       const b = document.createElement("strong");
-      b.textContent = "Incorrect: ";
+      b.textContent = g[0] + ": ";
       p.appendChild(b);
-      p.appendChild(document.createTextNode(sortRefs(R.wrong).join("  \u00b7  ")));
+      p.appendChild(document.createTextNode(sortRefs(g[1]).join("  \u00b7  ")));
       list.appendChild(p);
-    } else {
-      list.textContent = "Every verse right. Well done.";
-    }
+    });
+    if (!list.childNodes.length) list.textContent = "Every verse right. Well done.";
     showScreen("rdone");
     window.scrollTo(0, 0);
   }
@@ -2778,14 +2889,14 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     // retrying leaves Test Mode: the run becomes a Practice Mode run
     if (S.test) resetModeToggles();
     begin(lst, "Retry \u00b7 " + lst.length + " verses" + (S.tester ? " \u00b7 tester" : "") +
-      (S.recog ? " \u00b7 recognition" : ""), retryTimer, S.tester, S.recog);
+      (S.recog ? " \u00b7 recognition" : ""), retryTimer, S.tester, S.recog, undefined, undefined, S.where);
   });
   // same verses, new order, same timer settings as the run just finished;
   // like Retry, this leaves Test Mode and runs as Practice Mode
   $("again").addEventListener("click", function () {
     if (S.test) resetModeToggles();
     // a Test Mode run leaves "· test" on the label; the retry run is Practice Mode, so drop it
-    begin(S.all, S.label.split(" \u00b7 ").filter(function (p) { return p !== "test"; }).join(" \u00b7 "), S.timer, S.tester, S.recog);
+    begin(S.all, S.label.split(" \u00b7 ").filter(function (p) { return p !== "test"; }).join(" \u00b7 "), S.timer, S.tester, S.recog, undefined, undefined, S.isRetry ? S.where : undefined);
   });
 
   // ---------- settings page
@@ -2815,7 +2926,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     if (page === "analytics") renderAnalytics();
     window.scrollTo(0, 0);
   }
-  function showScreen(id) { ["setup", "session", "rdone", "settings", "guide", "vlist"].forEach(function (x) { $(x).hidden = x !== id; }); }
+  function showScreen(id) { ["setup", "session", "rdone", "settings", "guide", "vlist", "flash"].forEach(function (x) { $(x).hidden = x !== id; }); }
   $("navTheme").addEventListener("click", function () { showSettings("theme"); });
   $("navText").addEventListener("click", function () { showSettings("text"); });
   $("navFonts").addEventListener("click", function () { showSettings("fonts"); });
@@ -2937,9 +3048,9 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
           " \u2014 every verse correct in the hardest challenge, with all the bonuses. It is saved on this device."
         : typeof v === "number" && v > 0
           ? "Your best ranked run in " + b.title + " so far. The maximum possible score is " + max +
-            " points: every verse correct in one flawless ranked Test Mode Verse Recognition run in random order, earning all the bonuses. It is saved on this device."
+            " points: the whole book in one flawless ranked Test Mode run (Type/Voice or Testing with a person), in random order and with the fastest time bonus. It is saved on this device."
           : "No ranked runs scored in " + b.title + " yet. The maximum possible score is " + max +
-            " points: every verse correct in one flawless ranked Test Mode Verse Recognition run in random order, earning all the bonuses. Play a ranked run to set your first score.";
+            " points: the whole book in one flawless ranked Test Mode run (Type/Voice or Testing with a person), in random order and with the fastest time bonus. Play a ranked run to set your first score.";
   }
   $("anaBook").addEventListener("change", function () { fillAnaChapters(); drawAnalytics(); });
   $("anaChapter").addEventListener("change", drawAnalytics);
@@ -3151,7 +3262,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
     { id: "books",   t: "Your books",               sub: "Add Bible text from a PDF or text file" },
     { id: "range",   t: "Book, range and options",  sub: "Choose what to practice and how" },
     { id: "practice",t: "Practice",               sub: "Answering, hints, timers and pause" },
-    { id: "modes",   t: "Other modes",              sub: "Recognition, testing with a person, verse list" },
+    { id: "modes",   t: "Other modes",              sub: "Recognition, testing with a person, verse list, flash cards" },
     { id: "ranked",  t: "Ranked",                   sub: "Play for points" },
     { id: "settings",t: "Settings",                 sub: "Themes, fonts, analytics and admin" }
   ];
@@ -3161,7 +3272,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       b: "<p>Scripture Memory tests you on a passage one verse at a time and marks every word.</p>" +
          "<ul><li><strong>Type or speak</strong> each verse from memory, and see exactly how you did, word by word.</li>" +
          "<li><strong>Mistakes are collected</strong> and can be retried at the end of the run.</li>" +
-         "<li>Several ways to run a range: plain practice, <strong>Test Mode</strong>, <strong>Ranked</strong> for points, and three extra modes.</li></ul>" +
+         "<li>Several ways to run a range: plain practice, <strong>Test Mode</strong>, <strong>Ranked</strong> for points, three extra modes, and <strong>Flash cards</strong> to read through.</li></ul>" +
          "<p>Press <strong>Guide</strong> on the main menu to open this guide again at any time, and pick a topic from the list.</p>",
       d: '<span class="demo-label">At the top of the main menu</span><div class="fk-row"><span class="fk">Guide</span><span class="fk">Settings</span></div>' },
     // Your books
@@ -3180,47 +3291,49 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       b: "<p>On the main menu, pick a book from the <strong>Book</strong> drop-down. Its title shows at the top of the page.</p>" +
          "<ul><li>Set <strong>From</strong> and <strong>To</strong> chapter and verse. The app checks them against your book and tells you how many verses are in the range.</li>" +
          "<li><strong>Use the whole of the From chapter</strong> fills in a full chapter for you.</li>" +
-         "<li><strong>Split Sections</strong> lets you practice several stretches at once, like chapter 1 and chapter 3 but not chapter 2. Turn the switch on, choose how many sections you want (2 to 5), and fill in each section's From and To boxes. Every section must be filled in, and no verse may appear in two sections &mdash; a red message appears underneath if sections overlap, and <strong>Start</strong> stays greyed out until it's fixed.</li></ul>",
+         "<li><strong>Split Sections</strong> lets you practice several stretches at once, like chapter 1 and chapter 3 but not chapter 2. Turn the switch on, choose how many sections you want (2 to 5), and fill in each section's From and To boxes. Every section must be filled in, and no verse may appear in two sections. Lowering the number of sections, or turning the switch off, clears the boxes it removes. A red message appears underneath if sections overlap, and <strong>Start</strong> stays greyed out until it's fixed.</li></ul>",
       d: '<span class="demo-label">Range</span><div class="fk-row"><strong>From</strong><span class="fk">1</span>:<span class="fk">1</span><strong>To</strong><span class="fk">1</span>:<span class="fk">7</span></div><span class="note">7 verses in this range.</span><div class="fk-row"><span class="switch" aria-checked="true"><span class="knob"></span></span><strong>Split Sections</strong><span class="fk">Splits: 2</span></div><div class="fk-row"><span class="fk field">Section 1: 1:1&ndash;1:7</span><span class="fk field">Section 2: 1:8&ndash;1:10</span></div><span class="note">10 verses across 2 sections.</span>' },
     { tp: "range", k: "Options", t: "Set your options",
       b: "<ul><li><strong>Random order</strong> shuffles the verses. Untick it to go in Bible order.</li>" +
          "<li><strong>Ignore capital letters</strong> and <strong>Ignore punctuation</strong> make the marking more forgiving. Tick both when you speak your answers.</li>" +
-         "<li><strong>Let me retry after a mistake</strong> keeps you on a verse until you get it right. After a mistake you see the comparison; <strong>Try again</strong> then clears it away for a fresh attempt at the same verse. Otherwise the run moves on and saves the verse for later.</li></ul>" +
+         "<li><strong>Let me retry after a mistake</strong> keeps you on a verse until you get it right. After a mistake you see the comparison; <strong>Try again</strong> then clears it away for a fresh attempt at the same verse. Otherwise the run moves on and saves the verse for later. It doesn't apply in Test Mode or Ranked, which never retry.</li></ul>" +
          "<p>Your options are remembered for next time.</p>" },
     { tp: "range", k: "Practice or Test", t: "Choose how the run is recorded",
       b: "<p>Under the mode drop-down, the first switch chooses between <strong>Practice Mode</strong> and <strong>Test Mode</strong>.</p>" +
          "<ul><li><strong>Practice Mode</strong> is for learning and many repetitions. Your statistics are not tracked.</li>" +
          "<li><strong>Test Mode</strong> is to see if you really know your verses. Your statistics are tracked, verse by verse, and shown in Settings &rarr; Analytics.</li>" +
-         "<li>Test Mode needs at least <strong>10 verses</strong> in the range. It runs once through: no hints, no pause, and a wrong answer moves on to the next verse.</li></ul>" +
+         "<li>Test Mode needs at least <strong>10 verses</strong> in the range. It runs once through: no hints, no pause, and a wrong answer moves on to the next verse, even if <em>Let me retry after a mistake</em> is ticked.</li>" +
+         "<li>Verse List and Flash cards ignore this switch, because nothing is tested there.</li></ul>" +
          '<p><button type="button" class="link" data-go="analytics">See your statistics in Analytics</button></p>' },
     // Practice
     { tp: "practice", k: "Answering", t: "Type or speak each verse",
       b: "<p>Press <strong>Start</strong>. You'll see a reference, like <em>1:3</em>. Type the verse, or tap the microphone on your keyboard and say it. Then press <strong>Check</strong> or Return.</p>" +
          "<ul><li>If it's not quite right, you'll see a comparison: <strong>highlighted</strong> words are what the verse has, <strong>struck-through</strong> words are extra ones you typed.</li>" +
-         "<li><strong>Show verse</strong> reveals it if you're stuck. It goes on your practice list.</li>" +
+         "<li><strong>Show verse</strong> reveals it if you're stuck. It goes on your practice list. (Not available in Test Mode or Ranked.)</li>" +
          "<li>Press <strong>Next verse</strong> (or Return again) to carry on.</li></ul>" +
          "<p>Speaking your answers: on iPhone, tap the microphone on the keyboard. On Windows press Win + H; on a Mac use Dictation (press Fn twice).</p>",
       d: '<span class="demo-label">A correction</span><div class="diff">the <span class="miss">quick</span> brown fox <span class="extra">swiftly</span> jumps</div><div class="fk-row"><span class="fk primary">Next verse</span></div>' },
     { tp: "practice", k: "Hints", t: "Two kinds of hint",
       b: "<ul><li><strong>Hint</strong> reveals the verse's opening words, one more each time.</li>" +
          "<li><strong>Context hint</strong> reveals the verse's key words, one more each time. It skips little words like <em>the</em>, <em>and</em>, <em>for</em> and <em>therefore</em>, and shows them on their own line.</li></ul>" +
-         "<p>Either hint still lets you get the verse right, but it counts as <em>right with help</em> rather than right first try. In Test Mode hints are not available.</p>",
+         "<p>Either hint still lets you get the verse right, but it counts as <em>right with help</em> rather than right first try. In Test Mode hints are not available, and in Ranked each new word revealed costs points.</p>",
       d: '<div class="fk-row"><span class="fk primary">Check</span><span class="fk">Hint</span><span class="fk">Context hint</span></div><div class="hintline">The quick brown &hellip;</div><div class="ctxline">Key words: fox &middot; jumps &hellip;</div>' },
     { tp: "practice", k: "Timers", t: "Race the clock (optional)",
       b: "<p>Tick <strong>Use a countdown timer</strong> on the main menu, set the time, and use the switch to choose what it covers:</p>" +
          "<ul><li><strong>Whole range</strong>: one clock for the run. When it runs out, verses you didn't reach go on the practice list.</li>" +
-         "<li><strong>Each verse</strong>: a fresh clock for every verse. When it runs out, what you've typed is marked.</li></ul>" +
+         "<li><strong>Each verse</strong>: a fresh clock for every verse. When it runs out, your answer is marked as it stands.</li></ul>" +
+         "<p>If your answer is already right when time runs out, it counts: the words in the box in Type/Voice, or the wheels in Verse Recognition. When testing with a person, an <em>Each verse</em> clock marks the verse incorrect, and a <em>Whole range</em> clock lets your tester mark the last verse.</p>" +
          "<p>The clock stops while you read each result. Retries have their own timer on the results screen.</p>",
       d: '<div class="fk-row"><span class="sw-word">Whole range</span><span class="switch" aria-checked="true"><span class="knob"></span></span><span class="sw-word chosen">Each verse</span></div><span class="clock">This verse 0:45</span>' },
     { tp: "practice", k: "Pause", t: "Pause when you need to",
       b: "<p>Press <strong>Pause</strong> (or Esc on a keyboard) at any time. To keep things fair, the verse is hidden and what you typed is cleared. In random order the verses still to come are shuffled again; in Bible order they stay in order. The clock stops too.</p>" +
          "<p>Switching to another app or locking your phone pauses automatically. Press <strong>Resume</strong> to carry on.</p>" +
-         "<p>Test Mode has no pause at all.</p>",
+         "<p>In Ranked, every pause costs 50 points, including the automatic one. Test Mode has no pause at all, so its clock keeps running if you leave the app.</p>",
       d: '<div class="fk-row"><span class="fk">Pause</span><span>&rarr;</span><span class="fk primary">Resume</span></div>' },
     { tp: "practice", k: "Results", t: "Results and retries",
       b: "<p>At the end you'll see how many verses were right first try, right with help, and wrong, followed by a list of the verses to work on.</p>" +
          "<ul><li><strong>Retry</strong> tests just the verses you missed. Tick <em>Also retry verses I got right with help</em> to include those too. Retrying leaves Test Mode and runs in Practice Mode.</li>" +
-         "<li><strong>Same range, new order</strong> runs the whole range again.</li>" +
+         "<li><strong>Same range, new order</strong> runs the same verses again. It also leaves Test Mode.</li>" +
          "<li>The <strong>Retry timer</strong> on this screen is separate from the main timer, so you can give retries more or less time.</li>" +
          "<li><strong>Main menu</strong> goes back to the main menu, and the Practice/Test and Casual/Ranked switches start over in Practice Mode and Casual.</li></ul>" +
          "<p>In Test Mode, leaving with Main menu while a verse is still on screen counts that verse as incorrect, because it was shown.</p>",
@@ -3230,42 +3343,50 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
       b: "<p>Choose <strong>Verse Recognition</strong> in the mode drop-down, then press <strong>Start</strong>. Each verse is shown in full, and you find where it comes from.</p>" +
          "<ul><li>Swipe the <strong>Chapter</strong> and <strong>Verse</strong> wheels, or tap a number, then press <strong>Check</strong>.</li>" +
          "<li>The wheels only go as far as the book's last chapter and that chapter's last verse, worked out from your text.</li>" +
-         "<li>If you're wrong you'll see the right reference, and whether you had the right chapter. <strong>Show answer</strong> reveals it if you're stuck.</li>" +
+         "<li>If you're wrong you'll see the right reference, and whether you had the right chapter. <strong>Show answer</strong> reveals it if you're stuck (not in Test Mode or Ranked).</li>" +
+         "<li>If a timer runs out while the wheels are on the right answer, it counts as right, even if you hadn't pressed Check.</li>" +
          "<li>Wrong answers and shown verses go on the retry list at the end of the run, just like Type/Voice mistakes.</li></ul>",
       d: '<div class="fk-row"><span class="fk field">Mode: Verse Recognition</span><span class="fk primary">Start</span></div><div class="fk-row"><span class="fk field">Chapter 8</span><span class="fk field">Verse 28</span><span class="fk primary">Check</span></div>' },
     { tp: "modes", k: "Testing with someone", t: "Test with another person",
       b: "<p>Choose <strong>Testing with a person</strong> in the mode drop-down and press <strong>Start</strong>. Each verse is shown on screen for someone else to follow while you say it aloud.</p>" +
-         "<ul><li>They press <strong>Correct</strong> or <strong>Incorrect</strong>, and the next verse comes up straight away.</li><li><strong>Undo last</strong> fixes a mis-tap.</li>" +
+         "<ul><li>They press <strong>Correct</strong> or <strong>Incorrect</strong>, and the next verse comes up straight away.</li><li><strong>Undo last</strong> fixes a mis-tap, and takes back any points and statistics from it.</li>" +
          "<li>Incorrect verses go on the retry list. Timers and Pause work the same way. The marking options (Ignore capital letters and Ignore punctuation) don't apply &mdash; there are no typed words to mark.</li>" +
          "<li>With <strong>Ranked</strong> on, these runs are scored too &mdash; see the Ranked topic for the points.</li></ul>",
       d: '<div class="fk-row"><span class="fk field">Mode: Testing with a person</span><span class="fk primary">Start</span></div><div class="fk-row"><span class="fk good">Correct</span><span class="fk bad">Incorrect</span><span class="fk">Undo last</span></div>' },
     { tp: "modes", k: "Verse list", t: "List the references",
       b: "<p>Choose <strong>Verse List</strong> in the mode drop-down and press <strong>Start</strong> to see the chapter and verse of every verse in your range listed on screen. Only the references are shown, not the words, and nothing is tested.</p>" +
-         "<ul><li>The list follows <strong>Random order</strong>: ticked, the verses are shuffled; unticked, they're in Bible order.</li><li>Scroll inside the box to see them all. <strong>Main menu</strong> takes you back.</li></ul>",
+         "<ul><li>The list follows <strong>Random order</strong>: ticked, the verses are shuffled; unticked, they're in Bible order.</li><li>Scroll inside the box to see them all. <strong>Main menu</strong> takes you back.</li><li>The Test Mode and Ranked switches do nothing here, and any size of range works.</li></ul>",
       d: '<div class="fk-row"><span class="fk field">Mode: Verse List</span><span class="fk primary">Start</span></div>' },
+    { tp: "modes", k: "Flash cards", t: "Read through your verses",
+      b: "<p>Press <strong>Flash cards</strong>, below the line under Start, to read your range one verse at a time. Each card shows the reference and the whole verse. Nothing is tested.</p>" +
+         "<ul><li><strong>Next</strong> and <strong>Previous</strong> move through the cards. The top of the screen shows which card you're on.</li>" +
+         "<li>The cards follow <strong>Random order</strong>: ticked, the verses are shuffled; unticked, they're in Bible order. Previous always takes you back to the card you just saw.</li>" +
+         "<li>They use your book and range, including Split Sections, and any size of range works. No other setting applies: no timer, marking options, Test Mode or Ranked.</li>" +
+         "<li><strong>Main menu</strong> takes you back.</li></ul>",
+      d: '<div class="fk-row"><span class="fk">Flash cards</span></div><span class="demo-label">A card</span><div class="fk-row"><span class="fk">Previous</span><span class="fk primary">Next</span></div>' },
     // Ranked: overview, then the points in each mode
     { tp: "ranked", k: "Ranked", t: "Play for points",
       b: "<p>Flip the <strong>Casual</strong> switch to <strong>Ranked</strong> to turn your Type/Voice, Verse Recognition and Testing with a person runs into a scored game. Ranked needs at least 10 verses in the range, runs once through with no retries, and ends on its own results screen.</p>" +
-         "<ul><li>Your live score shows during the run, and the results screen shows the points you earned, the correct and incorrect tallies, and the list of the incorrect verses.</li>" +
+         "<ul><li>Your live score shows during the run, and the results screen shows the points you earned, the correct and incorrect tallies, and lists of the incorrect verses and any not reached.</li>" +
          "<li>Your <strong>highest ranked score for each book</strong> is kept in Settings &rarr; Analytics, in the <em>Ranked mode</em> section. A later run only replaces it if it scores higher.</li>" +
          "<li><em>Delete my stats</em> in Analytics also wipes your high scores.</li></ul>" +
-         "<p>Both Ranked and Test Mode are the hardest setting: no hints in Test Mode, one pass only, and every verse counts. Finish a whole range without a single mistake and you have mastered it. The next pages show the points in each mode.</p>" +
-         "<p>Ranked does nothing in Verse List.</p>",
-      d: '<div class="fk-row"><span class="sw-word">Casual</span><span class="switch" aria-checked="true"><span class="knob"></span></span><span class="sw-word chosen">Ranked</span></div><span class="clock">10 correct &middot; 0 incorrect &middot; 1050 points</span>' },
+         "<p>Ranked and Test Mode together are the hardest setting: no hints, no pause, one pass only, and every verse counts. The next pages show the points in each mode.</p>" +
+         "<p>Ranked does nothing in Verse List or Flash cards.</p>",
+      d: '<div class="fk-row"><span class="sw-word">Casual</span><span class="switch" aria-checked="true"><span class="knob"></span></span><span class="sw-word chosen">Ranked</span></div><span class="clock">10 correct &middot; 0 incorrect &middot; 1000 points</span>' },
     { tp: "ranked", k: "Ranked practice", t: "Points in Practice Mode",
       b: "<p>Practice Mode ranked runs are for learning the passage under pressure. Here is how the points work:</p>" +
          "<ul><li><strong>100 points</strong> for every verse you type correctly.</li>" +
-         "<li>A wrong verse costs points based on how much of it was wrong or missing, rounded up.</li>" +
-         "<li>Hints cost 25 points and context hints 75. A pause costs 50.</li>" +
+         "<li>A wrong verse costs points based on how much of it was wrong, missing or extra, rounded up. An empty box when time runs out costs 100.</li>" +
+         "<li>Each new word from a hint costs 25 points, and each new key word from a context hint 75. A pause costs 50.</li>" +
          "<li>Finish with no mistakes at all and you earn a <strong>100-point bonus on every verse</strong>.</li>" +
-         "<li>A fast timer setting adds a bonus to every correct verse: under 30 seconds per verse earns +25, over 30 up to 45 earns +10. The app shows roughly how many seconds a verse your timer allows, under the range boxes.</li>" +
-         "<li>Playing in <strong>random order</strong> adds a 20% bonus to the final score.</li></ul>" +
+         "<li>A fast timer setting adds a bonus to every correct verse: under 30 seconds per verse earns +25, 30 up to 45 earns +10. An <em>Each verse</em> timer uses the time you set; a <em>Whole range</em> timer is divided by the number of verses, and the app shows the result under the range boxes.</li>" +
+         "<li>Playing in <strong>random order</strong> adds a 20% bonus to a final score above zero.</li></ul>" +
          "<p>Hints are available in ranked practice, but each one you use counts as <em>right with help</em>, so a flawless run is out of reach once you have used one.</p>",
       d: '<span class="demo-label">A perfect 10-verse practice run</span><div class="fk-row"><span class="fk">10 &times; 100</span><span class="fk">flawless bonus 10 &times; 100</span><span class="fk primary">2000 points</span></div>' },
     { tp: "ranked", k: "Ranked test", t: "Points in Test Mode",
       b: "<p>Test Mode ranked runs are the hardest setting in the app: no hints, no pause, one pass only, and a wrong answer moves straight on. The stakes are higher:</p>" +
          "<ul><li><strong>200 points</strong> for every verse you type correctly.</li>" +
-         "<li>A wrong verse costs a flat <strong>200 points</strong>.</li>" +
+         "<li>A wrong verse costs a flat <strong>200 points</strong>, including one that is wrong or empty when time runs out.</li>" +
          "<li>Finish with no mistakes at all and you earn a <strong>300-point bonus on every verse</strong>, on top of the 200 for the verse itself.</li>" +
          "<li>The same time bonuses and the 20% random-order bonus apply.</li></ul>" +
          "<p>A perfect 10-verse Test Mode run is worth 5000 points &mdash; and it is proof you have the whole passage by heart.</p>",
@@ -3277,7 +3398,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<li>Finish with no mistakes at all and you earn a bonus on <strong>every verse in the range</strong>: 50 per verse in Practice, 150 per verse in Test Mode.</li>" +
          "<li>A pause costs 50 points (Practice only &mdash; Test Mode has no pause).</li>" +
          "<li>A faster timer earns a bonus on every correct verse: under 15 seconds per verse earns +25, 15 up to 30 seconds earns +10.</li>" +
-         "<li>Playing in <strong>random order</strong> adds a 20% bonus to the final score.</li></ul>" +
+         "<li>Playing in <strong>random order</strong> adds a 20% bonus to a final score above zero.</li></ul>" +
          "<p>A wrong answer costs nothing in recognition &mdash; it just means the flawless bonus is out of reach for that run.</p>",
       d: '<span class="demo-label">A perfect 10-verse practice run</span><div class="fk-row"><span class="fk">10 &times; 50</span><span class="fk">flawless bonus 10 &times; 50</span><span class="fk primary">1000 points</span></div>' },
     { tp: "ranked", k: "Ranked tester", t: "Points in Testing with a person",
@@ -3286,7 +3407,7 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<li>There are no hints or context hints here &mdash; only your tester&rsquo;s verdict counts. A pause still costs 50 (Practice only).</li>" +
          "<li>Finish with no mistakes at all and you earn the flawless bonus: 100 per verse in Practice, 300 in Test Mode.</li>" +
          "<li>A fast timer earns a bonus on every correct verse: under 15 seconds per verse earns +25, 15 up to 30 seconds earns +10.</li>" +
-         "<li>Playing in <strong>random order</strong> adds a 20% bonus to the final score.</li></ul>" +
+         "<li>Playing in <strong>random order</strong> adds a 20% bonus to a final score above zero.</li></ul>" +
          "<p>A verse marked incorrect costs nothing &mdash; there are no words to compare &mdash; it just means the flawless bonus is out of reach for that run.</p>",
       d: '<span class="demo-label">A perfect 10-verse practice run</span><div class="fk-row"><span class="fk">10 &times; 100</span><span class="fk">flawless bonus 10 &times; 100</span><span class="fk primary">2000 points</span></div>' },
     // Settings
@@ -3296,13 +3417,14 @@ const RETRY_TIMER_HELP = Object.assign({}, TIMER_HELP, {
          "<p>On iPhone, open the app in Safari and use <strong>Share &rarr; Add to Home Screen</strong>. It then opens full screen like an app and works offline.</p>" +
          '<p><button type="button" class="link" data-go="theme">Open Settings &rarr; Theme</button></p>' },
     { tp: "settings", k: "Analytics", t: "See how you're doing",
-      b: "<p>Settings &rarr; <strong>Analytics</strong> shows the percentage of verses you got right in Test Mode, for each verse of a chapter. Pick a book and a chapter to see the chart.</p>" +
-         "<ul><li>The <strong>Ranked mode</strong> section shows your highest ranked score for each book as <em>highest / maximum possible</em>. The maximum is the true top score for that book&mdash;every verse correct in one flawless ranked Test Mode Verse Recognition run in random order, earning all the bonuses (300 points per verse)&mdash;so it differs from book to book. Reach it and Analytics says <strong>you've mastered the book</strong>.</li>" +
+      b: "<p>Settings &rarr; <strong>Analytics</strong> shows the percentage of verses you got right in Test Mode, for each verse of a chapter. Pick a book and a chapter to see the chart. Verses you haven't tested, or have at 0%, show no bar.</p>" +
+         "<ul><li>The <strong>Ranked mode</strong> section shows your highest ranked score for each book as <em>highest / maximum possible</em>. The maximum is the true top score for that book&mdash;the whole book in one flawless ranked Test Mode run (Type/Voice or Testing with a person), in random order and with the fastest time bonus (630 points per verse)&mdash;so it differs from book to book. Reach it and Analytics says <strong>you've mastered the book</strong>.</li>" +
          "<li><em>Delete my stats</em> clears everything: use the switch, then press <strong>Confirm delete</strong>.</li></ul>" +
          '<p><button type="button" class="link" data-go="analytics">Open Settings &rarr; Analytics</button></p>' },
     { tp: "settings", k: "Admin", t: "Prototyping (for builders)",
       b: "<p>Settings &rarr; <strong>Admin</strong> holds tools for building and testing the app. The <strong>Prototyping</strong> switch lifts the 10-verse minimum for both Test Mode and Ranked mode, so small ranges can be tried out without a ten-verse run.</p>" +
          "<p>Everything else works the same. Turn Prototyping off when you're done.</p>" +
+         "<p>The app's version number is shown underneath, so you can check that an update has arrived.</p>" +
          '<p><button type="button" class="link" data-go="admin">Open Settings &rarr; Admin</button></p>' }
   ];
   let gTopic = null, gStep = 0;
